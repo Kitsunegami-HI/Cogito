@@ -142,10 +142,11 @@ public final class FrameGrabber {
                 int n = 0;
                 for (int sy = sy0; sy < sy1; sy++) {
                     for (int sx = sx0; sx < sx1; sx++) {
-                        int abgr = full.getPixel(sx, sy);
-                        r += abgr & 0xFF;
-                        g += (abgr >> 8) & 0xFF;
-                        b += (abgr >> 16) & 0xFF;
+                        // NativeImage.getPixel is ARGB here (26.1), red in the third byte.
+                        int argb = full.getPixel(sx, sy);
+                        r += (argb >> 16) & 0xFF;
+                        g += (argb >> 8) & 0xFF;
+                        b += argb & 0xFF;
                         n++;
                     }
                 }
@@ -159,7 +160,7 @@ public final class FrameGrabber {
             for (int y = 0; y < h; y++) {
                 for (int x = 0; x < w; x++) {
                     int p = rgb[y * w + x];
-                    out.setPixel(x, y, 0xFF000000 | (p & 0xFF) << 16 | (p & 0xFF00) | (p >> 16 & 0xFF));
+                    out.setPixel(x, y, 0xFF000000 | p);
                 }
             }
             Path temp = Files.createTempFile("cogito-frame", ".png");

@@ -107,7 +107,7 @@ MCP 要求 agent 跑在同一台电脑上，而且只能由 agent 来问。链�
 - 链路打开时，屏幕右上角一直显示它的状态；服务器刚取过截图时会标出来。
 - 汇报会保留到服务器确认收到为止，断线、重启游戏都不会丢。
 
-协议见 [docs/link-protocol.md](docs/link-protocol.md)。[scripts/link_reference_server.py](scripts/link_reference_server.py) 是一个最小的参考服务端，可以在没有 agent 框架时测试，也可以当作写适配层的参考。
+要接到 AstrBot，装 [astrbot_plugin_cogito](https://github.com/Kitsunegami-HI/astrbot_plugin_cogito) 插件。协议见 [docs/link-protocol.md](docs/link-protocol.md)，给自己的 agent 框架写服务端时看 [docs/link-adapter-guide.md](docs/link-adapter-guide.md)。[scripts/link_reference_server.py](scripts/link_reference_server.py) 是一个最小的参考服务端，可以在没有 agent 框架时测试，也可以当作写适配层的参考。
 
 ### 目标
 

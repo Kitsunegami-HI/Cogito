@@ -46,7 +46,11 @@ import java.util.function.Supplier;
  * {@link #call}, which runs it on the client thread and waits.
  */
 public final class Bot {
-    public static final double REACH = 4.5;
+    /** How far the player reaches for a block: the game's own value, which attributes, items and creative mode raise. */
+    public static double reach() {
+        LocalPlayer player = mc().player;
+        return player == null ? 4.5 : Mc.blockReach(player);
+    }
 
     private Bot() {}
 
@@ -384,9 +388,10 @@ public final class Bot {
     public static void aimAtBlock(BlockPos pos) {
         Vec3 point = call(() -> {
             double distance = player().getEyePosition().distanceTo(Vec3.atCenterOf(pos));
-            if (distance > REACH + 1.0) {
+            double reach = reach();
+            if (distance > reach + 1.0) {
                 throw new ApiError("out_of_reach", "block " + pos.toShortString() + " is " + Math.round(distance)
-                        + " blocks away; reach is about " + REACH, "goto({x,y,z,range:3}) first");
+                        + " blocks away; reach is about " + Math.round(reach * 10) / 10.0, "goto({x,y,z,range:3}) first");
             }
             Vec3 visible = visiblePoint(pos);
             if (visible == null) {

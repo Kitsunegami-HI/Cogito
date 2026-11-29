@@ -235,7 +235,7 @@ final class BlueprintBuilder {
     /** Client thread. Not the block underfoot: a person steps off first. */
     private static boolean canDigFromHere(BlockPos pos) {
         LocalPlayer player = Bot.player();
-        if (player.getEyePosition().distanceTo(Vec3.atCenterOf(pos)) > Bot.REACH || standingOn(player, pos)) {
+        if (player.getEyePosition().distanceTo(Vec3.atCenterOf(pos)) > Bot.reach() || standingOn(player, pos)) {
             return false;
         }
         return Bot.visiblePoint(pos) != null;
@@ -395,7 +395,7 @@ final class BlueprintBuilder {
     }
 
     private static boolean canSeeToDig(Vec3 eye, BlockPos target, BlockPos feet) {
-        return !feet.below().equals(target) && eye.distanceTo(Vec3.atCenterOf(target)) <= Bot.REACH && Bot.visiblePoint(eye, target) != null;
+        return !feet.below().equals(target) && eye.distanceTo(Vec3.atCenterOf(target)) <= Bot.reach() && Bot.visiblePoint(eye, target) != null;
     }
 
     private static boolean passable(ClientLevel level, BlockPos pos) {

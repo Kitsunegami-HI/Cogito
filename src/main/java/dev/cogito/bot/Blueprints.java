@@ -248,8 +248,10 @@ public final class Blueprints {
 
     private static JsonElement save(JsonObject args) {
         String name = J.str(args, "name");
-        if (!name.matches("[A-Za-z0-9_\\-]+")) {
-            throw new ApiError("bad_argument", "a blueprint name uses letters, digits, _ and - only");
+        // Letters and digits of any language, as file names hold them; nothing that could leave the folder.
+        if (!name.matches("[\\p{L}\\p{N}_\\-]{1,64}")) {
+            throw new ApiError("bad_argument", "a blueprint name is 1 to 64 letters, digits, _ or -, in any language;"
+                    + " no spaces, dots or slashes, as it becomes a file name");
         }
         if (!args.has("palette") || !args.get("palette").isJsonObject() || !args.has("layers") || !args.get("layers").isJsonArray()) {
             throw new ApiError("bad_argument", "palette must map characters to blocks and layers must be a list");

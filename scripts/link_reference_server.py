@@ -607,7 +607,8 @@ async def run_script(hub, lines):
     return 0
 
 
-# TLS pinning (§6.3). Beyond loopback (or an allowed LAN) Cogito requires wss://. For a
+# TLS pinning (§6.3). Cogito also connects with ws:// beyond this machine, unencrypted, if the
+# player chooses to; wss:// keeps the token and the messages private. For a
 # self-signed certificate the player pastes the fingerprint printed at startup into the link
 # settings; in the TLS handshake the mod hashes the certificate the server presents, SHA-256 over
 # its DER bytes (in Java, MessageDigest.getInstance("SHA-256").digest(chain[0].getEncoded())),

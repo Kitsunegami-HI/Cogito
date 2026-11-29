@@ -136,6 +136,8 @@ public final class UsageRegistry {
 
     /** Frontmatter of id, targets, summary and handler; the manual as the body; actions as a fenced JSON block. */
     static Declaration parse(String text, String source) {
+        // Editors on Windows often save a BOM, and a blank first line is easy to leave: neither changes what is meant.
+        text = (text.startsWith("\uFEFF") ? text.substring(1) : text).stripLeading();
         if (!text.startsWith("---")) {
             throw new IllegalArgumentException("must start with --- frontmatter");
         }

@@ -35,10 +35,10 @@ public final class LinkSettings {
      * @param goals     the server may give, change and cancel goals; reading the state is always allowed
      * @param shareChat other players' chat goes to the server too
      */
-    public record Settings(boolean enabled, String url, String token, String name, boolean allowInsecureLan,
-                           String certSha256, boolean shareChat, boolean goals) {
+    public record Settings(boolean enabled, String url, String token, String name, String certSha256,
+                           boolean shareChat, boolean goals) {
         public static Settings defaults() {
-            return new Settings(false, "", "", "", false, "", false, true);
+            return new Settings(false, "", "", "", "", false, true);
         }
 
         /** What the server may do, as the protocol names it. */
@@ -219,7 +219,7 @@ public final class LinkSettings {
                 return Settings.defaults();
             }
             return new Settings(J.bool(mine, "enabled", false), J.str(mine, "url", ""), J.str(mine, "token", ""),
-                    J.str(mine, "name", ""), J.bool(mine, "allow_insecure_lan", false), J.str(mine, "cert_sha256", ""),
+                    J.str(mine, "name", ""), J.str(mine, "cert_sha256", ""),
                     J.bool(mine, "share_chat", false), J.bool(mine, "goals", true));
         } catch (IOException | RuntimeException e) {
             CogitoMod.LOG.warn("Could not read {}: {}", file(), e.toString());
@@ -240,7 +240,7 @@ public final class LinkSettings {
         }
         JsonObject instances = root.get("instances") instanceof JsonObject existing ? existing : new JsonObject();
         JsonObject mine = J.obj("enabled", settings.enabled(), "url", settings.url().strip(), "token", settings.token(),
-                "name", settings.name().strip(), "allow_insecure_lan", settings.allowInsecureLan(),
+                "name", settings.name().strip(),
                 "cert_sha256", settings.certSha256().strip(), "share_chat", settings.shareChat(), "goals", settings.goals(),
                 "game_dir", Config.home().toAbsolutePath().normalize().toString());
         instances.add(instanceId(), mine);

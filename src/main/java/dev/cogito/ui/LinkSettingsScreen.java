@@ -5,6 +5,7 @@ import dev.cogito.compat.Widgets;
 import dev.cogito.control.Control;
 import dev.cogito.link.GameLink;
 import dev.cogito.link.LinkClient;
+import dev.cogito.link.LinkConfig;
 import dev.cogito.link.LinkSettings;
 import dev.cogito.llm.LlmSettings;
 import net.minecraft.ChatFormatting;
@@ -37,13 +38,13 @@ public final class LinkSettingsScreen extends ScrollableScreen {
     private CycleButton<Boolean> enabled;
     private CycleButton<Boolean> goals;
     private CycleButton<Boolean> shareChat;
-    private CycleButton<Boolean> insecureLan;
     private EditBox name;
     private EditBox url;
     private EditBox token;
     private EditBox cert;
     private MultiLineTextWidget tokenState;
     private MultiLineTextWidget statusText;
+    private MultiLineTextWidget plainWarning;
     private boolean clearToken;
     private Component notice;
 
@@ -66,10 +67,13 @@ public final class LinkSettingsScreen extends ScrollableScreen {
                 .create(0, 0, WIDTH, 20, Component.translatable("cogito.link.enabled")));
         name = field(body, "cogito.link.name", 64, "cogito.link.name.tip");
         name.setValue(saved.name());
-        url = field(body, "cogito.link.url", 512, "cogito.link.url.tip");
+        url = field(body, "cogito.link.url", 2048, "cogito.link.url.tip");
         url.setValue(saved.url());
         url.setHint(Component.literal("wss://agent.example.com/cogito").withStyle(ChatFormatting.DARK_GRAY));
-        token = field(body, "cogito.link.token", 512, "cogito.link.token.tip");
+        // ws:// to another computer is allowed, as the person's choice; this says what it means while they type.
+        plainWarning = body.addChild(new MultiLineTextWidget(Component.empty(), font).setMaxWidth(WIDTH));
+        url.setResponder(s -> refreshPlainWarning());
+        token = field(body, "cogito.link.token", 8192, "cogito.link.token.tip");
         // What is typed shows as stars; the saved token is never put back into the box.
         Widgets.mask(token);
         token.setResponder(s -> {
@@ -87,7 +91,6 @@ public final class LinkSettingsScreen extends ScrollableScreen {
         cert = field(body, "cogito.link.cert", 100, "cogito.link.cert.tip");
         cert.setValue(saved.certSha256());
         cert.setFilter(s -> s.matches("[0-9a-fA-F:]*"));
-        insecureLan = toggle(body, saved.allowInsecureLan(), "cogito.link.insecure_lan");
         goals = toggle(body, saved.goals(), "cogito.link.goals");
         shareChat = toggle(body, saved.shareChat(), "cogito.link.share_chat");
         body.addChild(new MultiLineTextWidget(Component.translatable("cogito.link.instance", LinkSettings.instanceId())
@@ -107,6 +110,7 @@ public final class LinkSettingsScreen extends ScrollableScreen {
         layout.addToFooter(footer);
 
         layout.visitWidgets(this::addRenderableWidget);
+        refreshPlainWarning();
         refreshTokenState();
         refreshStatus();
         repositionElements();
@@ -160,6 +164,16 @@ public final class LinkSettingsScreen extends ScrollableScreen {
         return button;
     }
 
+    private void refreshPlainWarning() {
+        boolean plain = LinkConfig.plaintextRemote(url.getValue());
+        Component text = plain ? Component.translatable("cogito.link.plain_warning").withStyle(ChatFormatting.YELLOW)
+                : Component.empty();
+        if (!text.equals(plainWarning.getMessage())) {
+            plainWarning.setMessage(text);
+            repositionElements(); // the line comes and goes, so the rows below move
+        }
+    }
+
     private void refreshTokenState() {
         Component state;
         if (!token.getValue().isEmpty()) {
@@ -197,7 +211,7 @@ public final class LinkSettingsScreen extends ScrollableScreen {
         }
         String newToken = !token.getValue().isEmpty() ? token.getValue().strip() : clearToken ? "" : saved.token();
         LinkSettings.Settings next = new LinkSettings.Settings(enabled.getValue(), url.getValue().strip(), newToken,
-                name.getValue().strip(), insecureLan.getValue(), cert.getValue().strip(), shareChat.getValue(), goals.getValue());
+                name.getValue().strip(), cert.getValue().strip(), shareChat.getValue(), goals.getValue());
         try {
             LinkSettings.save(next);
         } catch (IOException e) {

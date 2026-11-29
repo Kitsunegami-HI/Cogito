@@ -913,8 +913,17 @@ public final class AgentLoop {
         return goal.spentUsd + Llm.estimatedCostUsd() - goalCostStart;
     }
 
+    /** The goal's spending limit in US dollars; 0 or less in config.json means none, as the person chose. */
     private double limitFor(Goal goal) {
-        return goal.longTerm ? Config.get().maxLongGoalCostUsd : Config.get().maxGoalCostUsd;
+        double limit = goal.longTerm ? Config.get().maxLongGoalCostUsd : Config.get().maxGoalCostUsd;
+        return limit > 0 ? limit : Double.POSITIVE_INFINITY;
+    }
+
+    /** Where the limit that stopped a goal is set, so that whoever reads the stop can move it. */
+    private String limitNote(Goal goal) {
+        return "about $" + Math.round(spentOn(goal) * 100) / 100.0 + " of $" + limitFor(goal) + "; the limit is "
+                + (goal.longTerm ? "maxLongGoalCostUsd" : "maxGoalCostUsd") + " in cogito/config.json (0 for none),"
+                + " and a model with no price entered in the Cogito settings is costed like a paid one (enter 0 for a free one)";
     }
 
     private void updateSpend(Goal goal) {
@@ -927,7 +936,7 @@ public final class AgentLoop {
     void checkBudget() {
         Goal goal = current;
         if (goal != null && spentOn(goal) > limitFor(goal)) {
-            throw new ApiError("budget", "this goal has spent about $" + Math.round(spentOn(goal) * 100) / 100.0 + ", over its limit");
+            throw new ApiError("budget", "this goal is over its spending limit: " + limitNote(goal));
         }
     }
 
@@ -1155,7 +1164,7 @@ public final class AgentLoop {
         while (true) {
             if (plan == null) {
                 if (spentOn(goal) > limitFor(goal)) {
-                    finish(goal, "spending_limit", "system", "Stopped at the spending limit: " + goal.text);
+                    finish(goal, "spending_limit", "system", "Stopped at the spending limit (" + limitNote(goal) + "): " + goal.text);
                     return;
                 }
                 Planner.Output output = planWithPauses(goal);
@@ -1181,7 +1190,7 @@ public final class AgentLoop {
                     throw new InterruptedException();
                 }
                 if (spentOn(goal) > limitFor(goal)) {
-                    finish(goal, "spending_limit", "system", "Stopped at the spending limit: " + goal.text);
+                    finish(goal, "spending_limit", "system", "Stopped at the spending limit (" + limitNote(goal) + "): " + goal.text);
                     return;
                 }
                 if (yieldToShortGoal(goal)) {

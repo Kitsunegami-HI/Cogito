@@ -53,7 +53,8 @@ public final class AnthropicProvider implements Provider {
     private final Rejected rejected = new Rejected();
 
     public AnthropicProvider(LlmSettings.Profile profile, String key) {
-        AnthropicOkHttpClient.Builder builder = AnthropicOkHttpClient.builder().apiKey(key);
+        // A relay or a local server may need no key; the SDK still wants one to send.
+        AnthropicOkHttpClient.Builder builder = AnthropicOkHttpClient.builder().apiKey(key.isEmpty() ? "none" : key);
         if (!profile.baseUrl().isEmpty()) {
             builder.baseUrl(profile.baseUrl());
         }

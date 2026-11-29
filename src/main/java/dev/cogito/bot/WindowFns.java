@@ -285,7 +285,8 @@ final class WindowFns {
                 click(slot, 0, false);
                 click(slot, 0, false);
             }
-            default -> throw new ApiError("bad_argument", "mode must be 0, 1, 2, 4 or 6; use the screen tool for drags");
+            default -> throw new ApiError("bad_argument", "mode must be 0, 1, 2, 4 or 6",
+                    "for drags, or the creative middle-click copy, use the screen tool (left_click_drag, middle_click)");
         }
     }
 
@@ -952,7 +953,7 @@ final class WindowFns {
             LocalPlayer player = Bot.player();
             BlockPos center = player.blockPosition();
             BlockPos best = null;
-            double bestDistance = (Bot.REACH + 0.5) * (Bot.REACH + 0.5);
+            double bestDistance = (Bot.reach() + 0.5) * (Bot.reach() + 0.5);
             for (BlockPos pos : BlockPos.betweenClosed(center.offset(-5, -3, -5), center.offset(5, 4, 5))) {
                 if (Bot.level().getBlockState(pos).is(Blocks.CRAFTING_TABLE)) {
                     double distance = player.getEyePosition().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(pos));

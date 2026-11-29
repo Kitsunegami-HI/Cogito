@@ -651,7 +651,7 @@ class CogitoLink:
 - **子协议必须选中 `cogito.v1`**。`serve(subprotocols=["cogito.v1"])` 会自动选中；客户端没提供时 `websockets` 回 400。没选中时 Cogito 以 `4002` 关闭并停止。
 - **token 比较用 `hmac.compare_digest`**，日志里不写 token。
 - **4003 顶替**：同一个 `instance_id` 的新连接到来时（常见于旧连接已经半死、Cogito 重连了），立刻用 4003 关闭旧连接，**不要等**它关完；注销时检查注册表里是不是还是自己。Cogito 收到 4003 后 5 分钟再试，所以只对"旧连接"发 4003，别发给新连接。
-- 想对外开放时，传一个 `ssl.SSLContext`（`load_cert_chain(cert, key)`），或者在前面放 nginx / Caddy 做 TLS。非本机地址 Cogito 一律要求 `wss://`（§2.1）。
+- 想对外开放时，传一个 `ssl.SSLContext`（`load_cert_chain(cert, key)`），或者在前面放 nginx / Caddy 做 TLS。Cogito 用 `ws://` 也能连非本机地址，只是不加密（§2.1）：能提供 `wss://` 就提供，但不要拒绝明文连接，用哪种由玩家决定。
 
 ### 2.8 唤醒队列与对外 API
 
@@ -1135,7 +1135,7 @@ astrbot_plugin_cogito/
 
 插件的会话模型是：会话由 AstrBot 管，插件只负责把游戏和会话对上。
 
-- **白名单**：配置项 `sessions`（`_special: "umo"` 的会话选择器）。只有列在里面的会话能接游戏、用 `mc_*` 工具和 `/mc` 指令。不在白名单的会话发 `/mc status`，插件会回复它的 UMO，方便管理员加进去。
+- **白名单**：配置项 `sessions`（`_special: "umo"` 的会话选择器）。只有列在里面的会话能接游戏、用 `mc_*` 工具和 `/mc` 指令。`*` 表示所有会话，以 `*` 结尾的是前缀，比如 `aiocqhttp:GroupMessage:123456*` 是整个群，群里开了会话隔离也适用。不在白名单的会话发 `/mc status`，插件会回复它的 UMO，方便管理员加进去。
 - **绑定**：一个会话接一个游戏，一个游戏只接一个会话，存在 SQLite 里，重启后仍然有效。可以让模型调用 `mc_connect`，也可以发 `/mc connect [实例]`。不指定实例时：
   - 这个会话已经接着游戏：返回现状。
   - 只有一个在线、没被别的会话占着的游戏：接它。有好几个时，让用户指定名字或实例标识。
@@ -1280,7 +1280,7 @@ Cogito 链路是同一个形状：
 | 鉴权 | `access_token` | `Authorization: Bearer`，在 101 之前校验；外加 `X-Cogito-Instance` |
 | 消息 | OneBot 事件与 API | JSON-RPC 2.0；工具与 MCP 一致，事件是 `cogito/event` |
 | 可靠性 | 断线期间的消息由协议端决定 | 持久事件进发件箱，等 `cogito/ack`；握手对账 |
-| 默认监听 | `0.0.0.0:6199` | `127.0.0.1:6230`；非本机必须 `wss://` |
+| 默认监听 | `0.0.0.0:6199` | `127.0.0.1:6230`；非本机可以用 `wss://`，也可以用明文的 `ws://` |
 
 区别在于：Cogito 链路不是 AstrBot 的“平台”，它不产生用户的会话，所以做成插件，把事件放进已有的会话。
 
@@ -1326,7 +1326,7 @@ Cogito 链路是同一个形状：
 
 连接与握手：
 
-- [ ] 监听 WebSocket；非本机部署用 `wss://`（或前置反向代理），自签证书把 SHA-256 指纹交给玩家填进游戏。
+- [ ] 监听 WebSocket；非本机部署最好提供 `wss://`（或前置反向代理），自签证书把 SHA-256 指纹交给玩家填进游戏；不要拒绝明文的 `ws://`。
 - [ ] 在 101 之前校验 `Authorization: Bearer`、`X-Cogito-Instance`（`ci-` + 10 个小写字母或数字）、路径；失败回 400/401/403/404。
 - [ ] 101 里选中子协议 `cogito.v1`；不启用压缩。
 - [ ] 接收上限调到 8 MiB，并把同一个值作为 `max_frame_bytes` 声明。
@@ -1452,10 +1452,9 @@ expect goal_end 900
 |---|---|
 | 连接 | 打开 |
 | 名字 | 服务器看到的实例名，可空 |
-| 地址 | `ws://127.0.0.1:6230/cogito`；非本机用 `wss://...` |
+| 地址 | `ws://127.0.0.1:6230/cogito`；服务端在别的电脑上时用 `wss://...`，或者明文的 `ws://...`（界面会标出“明文”） |
 | 令牌 | 和服务端一样；留空表示保留已保存的令牌 |
 | 证书指纹 | 自签证书时填 SHA-256 指纹（参考服务端启动时会打印） |
-| 允许明文局域网 | 局域网、Tailscale 地址用 `ws://` 时打开 |
 | 允许下达目标 | 关掉后只剩只读工具，`cogito/notify` 被忽略 |
 | 分享聊天 | 默认关；打开后才有 `chat` 事件 |
 
@@ -1501,8 +1500,7 @@ Link stopped: <原因>                            ← 停止，直到玩家保�
 | `the server closed the link with 1011: keepalive ping timeout` | 退避重连 | 服务端接收循环被阻塞（16 条消息没读走就暂停读取），或大截图上行太慢挡住了 pong |
 | `another connection for this instance took over`（`4003`） | 5 分钟后再试 | 服务端用 4003 顶掉了这条连接；如果新连接不存在，是服务端把 4003 发错了对象 |
 | `the server closed the link with 1008` / `4001` | 10 分钟后再试 | 服务端按策略拒绝或吊销了 token |
-| `Link stopped: ws:// is only allowed to this machine; use wss://, or allow insecure LAN in the settings` | 停止 | `ws://` 指向了非本机地址。主机名每次连接前都重新解析，解析出的**每个**地址都要在允许范围内 |
-| `Link stopped: ws:// is only allowed to this machine and private networks; use wss://` | 停止 | 打开了明文局域网，但地址不在私有网段 |
+| `The link uses ws:// to another computer: the token and every message cross the network unencrypted…` | 照常连接 | 只是提醒：`ws://` 指向了本机以外的地址，连接不加密 |
 | `Link stopped: the server's certificate is not the pinned one…` | 停止 | 指纹对不上；换了证书要重新填指纹 |
 | `TLS failed: …` | 10 分钟后再试 | 证书不受信任（没填指纹的自签证书）、主机名不匹配、过期 |
 | `could not connect` / `timed out connecting` / `could not resolve …` | 退避重连 | 服务端没起来、防火墙、DNS |

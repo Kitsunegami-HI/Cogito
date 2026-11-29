@@ -38,7 +38,9 @@ public final class McpServer {
         try {
             String token = loadToken();
             // Named explicitly: the JVM's default loopback can be ::1, which clients of 127.0.0.1 cannot reach.
-            HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), config.mcpPort), 16);
+            String host = config.mcpHost == null || config.mcpHost.isBlank() ? "127.0.0.1" : config.mcpHost.strip();
+            InetAddress bind = InetAddress.getByName(host);
+            HttpServer server = HttpServer.create(new InetSocketAddress(bind, config.mcpPort), 16);
             server.setExecutor(Executors.newCachedThreadPool(run -> {
                 Thread thread = new Thread(run, "Cogito-MCP");
                 thread.setDaemon(true);
@@ -55,9 +57,27 @@ public final class McpServer {
                 }
             });
             server.start();
-            CogitoMod.LOG.info("MCP server listening on http://127.0.0.1:{}/mcp (token in cogito/mcp_token.txt)", config.mcpPort);
+            CogitoMod.LOG.info("MCP server listening on http://{}:{}/mcp (token in cogito/mcp_token.txt)", host, config.mcpPort);
+            if (!bind.isLoopbackAddress()) {
+                CogitoMod.LOG.warn("The MCP server listens on {}, so other computers can reach it, over plain HTTP: the token and"
+                        + " every call cross the network unencrypted. mcpHost 127.0.0.1 in cogito/config.json keeps it to this one.",
+                        host);
+            }
+            if (token.isEmpty()) {
+                CogitoMod.LOG.warn("cogito/mcp_token.txt is empty, so the MCP server asks for no token: any program that can"
+                        + " reach it can drive this game. Put a token in the file, or delete it for a new one, to require one.");
+            }
         } catch (IOException e) {
             CogitoMod.LOG.error("Could not start the MCP server on port {}: {}", config.mcpPort, e.toString());
+        }
+    }
+
+    private static boolean localOrigin(String origin) {
+        try {
+            String host = java.net.URI.create(origin.strip()).getHost();
+            return host != null && (host.equals("127.0.0.1") || host.equalsIgnoreCase("localhost") || host.equals("[::1]"));
+        } catch (IllegalArgumentException e) {
+            return false;
         }
     }
 
@@ -74,13 +94,15 @@ public final class McpServer {
     }
 
     private static void handle(HttpExchange exchange, String token) throws IOException {
+        // A web page elsewhere must not drive the game through the browser (DNS rebinding): only pages served from this
+        // computer may, judged by the Origin's exact host, not by its first letters.
         String origin = exchange.getRequestHeaders().getFirst("Origin");
-        if (origin != null && !origin.startsWith("http://127.0.0.1") && !origin.startsWith("http://localhost")) {
+        if (origin != null && !localOrigin(origin)) {
             respond(exchange, 403, "{\"error\":\"origin not allowed\"}");
             return;
         }
         String auth = exchange.getRequestHeaders().getFirst("Authorization");
-        if (auth == null || !auth.equals("Bearer " + token)) {
+        if (!token.isEmpty() && (auth == null || !auth.equals("Bearer " + token))) {
             respond(exchange, 401, "{\"error\":\"missing or wrong bearer token\"}");
             return;
         }

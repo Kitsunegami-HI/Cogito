@@ -13,7 +13,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.ConnectException;
-import java.net.UnknownHostException;
 import java.net.http.HttpClient;
 import java.net.http.HttpTimeoutException;
 import java.net.http.WebSocket;
@@ -280,10 +279,6 @@ public final class LinkClient {
                 Outcome outcome;
                 long readyFor = 0;
                 try {
-                    String refused = config.addressProblem();
-                    if (refused != null) {
-                        throw new StopException(refused);
-                    }
                     if (stopped) {
                         return;
                     }
@@ -296,9 +291,6 @@ public final class LinkClient {
                     }
                     outcome = opened.runUntilClosed();
                     readyFor = opened.readyMillis();
-                } catch (UnknownHostException e) {
-                    // Looked up again on the next attempt: the network or the VPN may not be up yet.
-                    outcome = Outcome.backoff("could not resolve " + config.host());
                 } catch (InterruptedException e) {
                     return;
                 } catch (StopException e) {
@@ -366,7 +358,9 @@ public final class LinkClient {
                             ? Outcome.stop("the server did not select the cogito.v1 subprotocol; is the address right?")
                             : Outcome.backoff("the server's answer to the upgrade was not valid");
                     case 400 -> Outcome.stop("the server rejected the connection request (HTTP 400)");
-                    case 401 -> Outcome.stop("the server refused the token (HTTP 401)");
+                    case 401 -> Outcome.stop(config.token() == null || config.token().isBlank()
+                            ? "the server asks for a token (HTTP 401); enter the one it gave you"
+                            : "the server refused the token (HTTP 401)");
                     case 403 -> Outcome.stop("the server does not allow this instance (HTTP 403)");
                     // Proxies answer 404 while the server behind them restarts, so this is retried, slowly.
                     case 404 -> Outcome.after("the server has no link at this path (HTTP 404)", 10 * 60_000L);
@@ -379,6 +373,10 @@ public final class LinkClient {
             }
             if (t instanceof HttpTimeoutException) {
                 return Outcome.backoff("timed out connecting");
+            }
+            if (t instanceof UnresolvedAddressException) {
+                // Looked up again on the next attempt: the network or the VPN may not be up yet.
+                return Outcome.backoff("could not resolve " + config.host());
             }
             if (t instanceof ConnectException) {
                 return Outcome.backoff("could not connect");
@@ -456,9 +454,11 @@ public final class LinkClient {
         Session opened = new Session(owner, http);
         WebSocket.Builder ws;
         try {
-            ws = http.newWebSocketBuilder()
-                    .header("Authorization", "Bearer " + config.token())
-                    .header("X-Cogito-Instance", config.instanceId())
+            ws = http.newWebSocketBuilder();
+            if (config.token() != null && !config.token().isBlank()) {
+                ws.header("Authorization", "Bearer " + config.token());
+            }
+            ws.header("X-Cogito-Instance", config.instanceId())
                     .subprotocols(SUBPROTOCOL)
                     .connectTimeout(Duration.ofSeconds(15));
         } catch (IllegalArgumentException | NullPointerException e) {

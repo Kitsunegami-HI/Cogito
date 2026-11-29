@@ -122,8 +122,8 @@ public final class LlmSettingsScreen extends ScrollableScreen {
 
         kindLabel = body.addChild(new StringWidget(WIDTH, 12, Component.empty(), font));
         name = field(body, "cogito.llm.name", 64, null);
-        baseUrl = field(body, "cogito.llm.base_url", 256, "cogito.llm.base_url.tip");
-        key = field(body, "cogito.llm.key", 512, "cogito.llm.key.tip");
+        baseUrl = field(body, "cogito.llm.base_url", 2048, "cogito.llm.base_url.tip");
+        key = field(body, "cogito.llm.key", 8192, "cogito.llm.key.tip");
         // What is typed shows as stars; the key itself is never put back into the box.
         Widgets.mask(key);
         key.setResponder(s -> refreshKeyState());

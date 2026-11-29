@@ -58,7 +58,7 @@ public final class GeminiProvider implements Provider {
         if (!profile.baseUrl().isEmpty()) {
             http.baseUrl(profile.baseUrl());
         }
-        client = Client.builder().apiKey(key).vertexAI(false).httpOptions(http.build()).build();
+        client = Client.builder().apiKey(key.isEmpty() ? "none" : key).vertexAI(false).httpOptions(http.build()).build();
     }
 
     @Override

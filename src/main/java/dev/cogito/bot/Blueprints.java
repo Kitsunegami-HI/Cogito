@@ -28,6 +28,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -86,7 +87,7 @@ public final class Blueprints {
         Api.read("blueprintList()", "the blueprints kept in the game folder and built in, with size and what they are", args -> list());
         Api.read("blueprintRead(name,[layer])", "a blueprint as a palette and layers of characters; layer gives just one slice", args -> read(args));
         Api.read("blueprintInfo(name,[x,y,z],[rotation])", "size, materials needed, what you carry, what is missing, whether obtain can get it and roughly how long, before deciding to build. With coordinates, counts only what is still undone there", args -> info(args));
-        Api.read("blueprintSave(name,palette,layers,[description],[ground_layer])", "design a building and keep it. palette maps one character to a block id, with state when direction matters, such as {\"s\":\"minecraft:oak_stairs[facing=east]\"}. layers go bottom up, each a list of rows, north to south, each row west to east. Space leaves a cell alone, . is air and clears it. ground_layer says how many bottom layers sit below the ground. Answers like blueprintInfo", args -> save(args));
+        Api.read("blueprintSave(name,palette,layers,[description],[ground_layer])", "design a building and keep it. palette maps one character to a block id, with state when direction matters, such as {\"s\":\"minecraft:oak_stairs[facing=east]\"}. layers go bottom up, each a list of rows, north to south, each row west to east. Space leaves a cell alone, . is air and clears it. ground_layer says how many bottom layers sit below the ground. Answers like blueprintInfo; replaced is true when it overwrote one of that name", args -> save(args));
         Api.read("findBuildSite(name,[radius=24],[rotation=0])", "the flattest clear spot nearby for a blueprint", args -> {
             Blueprint plain = load(J.str(args, "name"));
             Blueprint turned = plain.rotated(J.integer(args, "rotation", 0));
@@ -276,15 +277,32 @@ public final class Blueprints {
             rows.forEach(row -> text.append(row).append('\n'));
         }
         Path file = folder().resolve(name + ".txt");
-        Blueprint blueprint = Blueprint.fromLayers(name, description, "cogito/blueprints/" + name + ".txt", groundLayer, palette, layers);
+        Path existing = files().stream().filter(other -> nameOf(other).equalsIgnoreCase(name)).findFirst().orElse(null);
+        if (existing != null && !existing.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".txt")) {
+            // load() would find that file first, so this design could never be built under its name.
+            throw new ApiError("name_taken", "a blueprint named '" + nameOf(existing) + "' is already kept as " + existing.getFileName(),
+                    "choose another name");
+        }
+        if (existing != null) {
+            // The same name in other letter case: replace the file load() finds, not a second one beside it.
+            file = existing;
+        }
+        Blueprint blueprint = Blueprint.fromLayers(name, description, "cogito/blueprints/" + file.getFileName(), groundLayer, palette, layers);
+        // Counted before anything is written: a call that fails here, outside a world for one, leaves the old file as it was.
+        JsonObject out = totals(blueprint, null);
         try {
             Files.createDirectories(folder());
-            Files.writeString(file, text.toString());
+            Path temp = file.resolveSibling(file.getFileName() + ".tmp");
+            Files.writeString(temp, text.toString());
+            // Without ATOMIC_MOVE, Windows deletes the old file first, and a crash in between would leave neither.
+            Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             throw new ApiError("blueprint_error", e.toString());
         }
-        JsonObject out = totals(blueprint, null);
-        out.addProperty("saved", "cogito/blueprints/" + name + ".txt");
+        out.addProperty("saved", "cogito/blueprints/" + file.getFileName());
+        if (existing != null) {
+            out.addProperty("replaced", true);
+        }
         return out;
     }
 

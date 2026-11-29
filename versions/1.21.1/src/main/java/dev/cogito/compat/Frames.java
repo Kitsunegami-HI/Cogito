@@ -23,4 +23,15 @@ public final class Frames {
     public static void setPixel(NativeImage image, int x, int y, int pixel) {
         image.setPixelRGBA(x, y, pixel);
     }
+
+    /** A pixel as plain 0xRRGGBB, red highest, as an encoder such as ImageIO's wants it. */
+    public static int rgb(NativeImage image, int x, int y) {
+        int abgr = image.getPixelRGBA(x, y);
+        return (abgr & 0xFF) << 16 | (abgr & 0xFF00) | (abgr >> 16 & 0xFF);
+    }
+
+    /** Sets an opaque pixel from plain 0xRRGGBB. */
+    public static void setRgb(NativeImage image, int x, int y, int rgb) {
+        image.setPixelRGBA(x, y, 0xFF000000 | (rgb & 0xFF) << 16 | (rgb & 0xFF00) | (rgb >> 16 & 0xFF));
+    }
 }

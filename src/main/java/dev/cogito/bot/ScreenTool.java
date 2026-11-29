@@ -9,6 +9,8 @@ import dev.cogito.agent.AgentLoop;
 import dev.cogito.agent.Reflexes;
 import dev.cogito.api.AgentEvents;
 import dev.cogito.control.VirtualInput;
+import dev.cogito.ui.LinkSettingsScreen;
+import dev.cogito.ui.LlmSettingsScreen;
 import dev.cogito.vision.FrameGrabber;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -156,6 +158,10 @@ public final class ScreenTool {
             }
             if (mc.screen instanceof EditWorldScreen) {
                 throw new ApiError("not_allowed", "the world editing screen is protected: it can delete worlds");
+            }
+            if (mc.screen instanceof LinkSettingsScreen || mc.screen instanceof LlmSettingsScreen) {
+                throw new ApiError("not_allowed", "Cogito's own settings screens are only for the person",
+                        "it closes itself while the AI has control; leave it to the person");
             }
         });
     }

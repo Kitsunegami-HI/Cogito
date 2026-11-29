@@ -176,4 +176,14 @@ public final class Mc {
     public static KeyMapping keyMapping(String name, int key) {
         return new KeyMapping(name, InputConstants.Type.KEYSYM, key, KeyMapping.Category.MISC);
     }
+
+    /** Client thread. A line in the chat window only: never sent to the server, and not heard as chat. */
+    public static void localMessage(net.minecraft.network.chat.Component line) {
+        Minecraft.getInstance().gui.getChat().addClientSystemMessage(line);
+    }
+
+    /** Runs {@code hook} once as the client is stopping, before it leaves the world it is in. */
+    public static void onClientStopping(Runnable hook) {
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.lifecycle.ClientStoppingEvent event) -> hook.run());
+    }
 }

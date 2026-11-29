@@ -60,7 +60,32 @@ public final class Bot {
         if (mc().isSameThread()) {
             return task.get();
         }
-        CompletableFuture<T> future = mc().submit(task);
+        // A task whose caller stops waiting still runs: the key releases in finally blocks rely on that after an interrupt.
+        return await(mc().submit(task));
+    }
+
+    /**
+     * For an action that must not happen once the caller has given up, such as handing over control: after a timeout or
+     * an interrupt it is dropped, if the client thread has not started it yet.
+     */
+    public static void runUnlessLate(Runnable task) {
+        if (mc().isSameThread()) {
+            task.run();
+            return;
+        }
+        CompletableFuture<Void> future = mc().submit(() -> {
+            task.run();
+            return null;
+        });
+        try {
+            await(future);
+        } catch (ApiError e) {
+            future.cancel(false);
+            throw e;
+        }
+    }
+
+    private static <T> T await(CompletableFuture<T> future) {
         try {
             return future.get(15, TimeUnit.SECONDS);
         } catch (InterruptedException e) {

@@ -97,6 +97,12 @@ public final class Api {
         return fn != null && fn.read();
     }
 
+    /** Whether the function is a skill: a whole task with no model turns. */
+    public static boolean isSkill(String name) {
+        Fn fn = FUNCTIONS.get(name);
+        return fn != null && fn.skill();
+    }
+
     private static final java.util.concurrent.atomic.AtomicInteger BODY_CALLS = new java.util.concurrent.atomic.AtomicInteger();
 
     /** Whether any function that moves the body is running right now, from whoever called it. */

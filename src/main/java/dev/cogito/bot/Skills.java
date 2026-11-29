@@ -1438,7 +1438,8 @@ final class Skills {
         Entity animal = nearestOf(FOOD_ANIMALS, hungry ? FOOD_SEARCH_RADIUS : FOOD_CHANCE_RADIUS);
         try {
             if (animal != null && (hungry || System.currentTimeMillis() >= nextChanceHunt)) {
-                say((hungry ? "hungry with no food: hunting " : "no food on me and one is close: hunting ") + animal.getName().getString());
+                // The kind, not the name: a renamed animal's name tag would go out as trusted news.
+                say((hungry ? "hungry with no food: hunting " : "no food on me and one is close: hunting ") + animal.getType().getDescription().getString());
                 nextChanceHunt = System.currentTimeMillis() + CHANCE_HUNT_EVERY_MILLIS;
                 kill(animal);
                 pickup(8, null);

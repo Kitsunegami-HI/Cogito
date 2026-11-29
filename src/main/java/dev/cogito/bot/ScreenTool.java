@@ -292,6 +292,44 @@ public final class ScreenTool {
         });
     }
 
+    /**
+     * Keys beyond the short list, which mod key binds and modded screens use: punctuation as itself, and any GLFW key by
+     * its name, such as f13, kp_1 (or numpad1), kp_add, right_shift, caps_lock, insert, print_screen or grave_accent.
+     */
+    private static int glfwKey(String name, String raw) {
+        if (name.length() == 1) {
+            int code = switch (name.charAt(0)) {
+                case '`' -> GLFW.GLFW_KEY_GRAVE_ACCENT;
+                case '-' -> GLFW.GLFW_KEY_MINUS;
+                case '=' -> GLFW.GLFW_KEY_EQUAL;
+                case '[' -> GLFW.GLFW_KEY_LEFT_BRACKET;
+                case ']' -> GLFW.GLFW_KEY_RIGHT_BRACKET;
+                case '\\' -> GLFW.GLFW_KEY_BACKSLASH;
+                case ';' -> GLFW.GLFW_KEY_SEMICOLON;
+                case '\'' -> GLFW.GLFW_KEY_APOSTROPHE;
+                case ',' -> GLFW.GLFW_KEY_COMMA;
+                case '.' -> GLFW.GLFW_KEY_PERIOD;
+                case '/' -> GLFW.GLFW_KEY_SLASH;
+                default -> -1;
+            };
+            if (code >= 0) {
+                return code;
+            }
+        }
+        String field = name.replaceFirst("^key\\.keyboard\\.", "").replaceAll("[.\\s-]+", "_")
+                .replaceFirst("^(kp|numpad)_?", "kp_").toUpperCase(Locale.ROOT);
+        try {
+            if (!field.equals("UNKNOWN") && !field.equals("LAST") && GLFW.class.getField("GLFW_KEY_" + field).get(null) instanceof Integer code
+                    && code >= 0) {
+                return code;
+            }
+        } catch (ReflectiveOperationException e) {
+            // not a GLFW key name
+        }
+        throw new ApiError("bad_argument", "unknown key '" + raw + "'",
+                "a letter, digit or punctuation mark, or a GLFW key name such as f13, kp_1, kp_add, right_shift, caps_lock, insert");
+    }
+
     static int keyCode(String raw) {
         String name = raw.trim().toLowerCase(Locale.ROOT);
         if (name.length() == 1) {
@@ -324,7 +362,7 @@ public final class ScreenTool {
             case "shift" -> GLFW.GLFW_KEY_LEFT_SHIFT;
             case "ctrl", "control" -> GLFW.GLFW_KEY_LEFT_CONTROL;
             case "alt" -> GLFW.GLFW_KEY_LEFT_ALT;
-            default -> throw new ApiError("bad_argument", "unknown key '" + raw + "'");
+            default -> glfwKey(name, raw);
         };
     }
 

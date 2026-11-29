@@ -323,7 +323,7 @@ final class WorldFns {
         BlockState state = Bot.level().getBlockState(pos);
         LocalPlayer player = Bot.player();
         boolean breakable = !state.isAir() && state.getDestroySpeed(Bot.level(), pos) >= 0;
-        boolean inReach = player.getEyePosition().distanceTo(Vec3.atCenterOf(pos)) <= Bot.REACH + 1.0;
+        boolean inReach = player.getEyePosition().distanceTo(Vec3.atCenterOf(pos)) <= Bot.reach() + 1.0;
         boolean drops = !state.requiresCorrectToolForDrops() || player.getMainHandItem().isCorrectToolForDrops(state);
         return J.obj("breakable", breakable, "in_reach", inReach, "drops_with_current_tool", drops,
                 "visible", Bot.visiblePoint(pos) != null);

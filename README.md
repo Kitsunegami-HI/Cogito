@@ -89,6 +89,9 @@
 
 mod 启动后在 `http://127.0.0.1:25599/mcp` 提供 MCP 服务（Streamable HTTP）。令牌在 `<游戏目录>/cogito/mcp_token.txt`。
 
+- 默认只有这台电脑能连。WSL2、虚拟机或别的电脑上的客户端要连，把 `config.json` 的 `mcpHost` 改成 `0.0.0.0`（或这台电脑的某个地址）。这是明文 HTTP，令牌和所有调用在网络上都不加密，启动时日志会提醒一次。
+- 把 `mcp_token.txt` 清空就不要求令牌，任何连得上的程序都能操作游戏，日志同样会提醒。删掉这个文件会生成新令牌。
+
 ```bash
 claude mcp add --transport http minecraft http://127.0.0.1:25599/mcp --header "Authorization: Bearer 你的令牌"
 ```
@@ -125,7 +128,7 @@ MCP 要求 agent 跑在同一台电脑上，而且只能由 agent 来问。链�
 | | 短期目标 | 长期目标 |
 | --- | --- | --- |
 | 什么情况算放弃 | 累计重新规划超过 `maxReplans` | 只有连续失败、又一步都没做成才算；走完一轮计划，或者失败前做成了哪怕一步，都会清零。原地打转由花费上限兜底 |
-| 花费上限 | `maxGoalCostUsd`（$1） | `maxLongGoalCostUsd`（$10） |
+| 花费上限（填 0 不限） | `maxGoalCostUsd`（$1） | `maxLongGoalCostUsd`（$10） |
 | 规划方式 | 能看多远规划多远 | 明确要求每次只规划下一个里程碑 |
 | 排队时 | 按顺序 | 在步骤之间让路给排队的短期目标；你自己用 `!ai` 下的长期目标只给你自己的短期目标让路 |
 
@@ -153,11 +156,11 @@ MCP 要求 agent 跑在同一台电脑上，而且只能由 agent 来问。链�
 2. 提供商填的“密钥环境变量”
 3. 只有接口地址留空（即厂商官方接口）时，才读厂商常用的变量：`ANTHROPIC_API_KEY`、`OPENAI_API_KEY`、`GEMINI_API_KEY` 或 `GOOGLE_API_KEY`。这样 OpenAI 的密钥不会被发到别人的服务器上
 
-指向本地服务器的 OpenAI 兼容提供商可以不填密钥。
+指向本地服务器或中转的提供商可以不填密钥，不管它用哪家的接口格式；只有官方地址必须填。
 
 **兼容不同的服务器**：思考强度、结构化输出这类可选参数，如果服务器或模型返回 400 并点名拒绝，就去掉这一项重试一次，并对这个模型记住。“默认”这一档完全不发思考参数。规划层的答案除了用接口的结构化输出，也在提示里写明了格式；服务器忽略结构化输出、把 JSON 包在代码块或句子里时也能取出来。模型看不了图时关掉“发送图片”，图的位置会换成一句说明。
 
-**价格**用于花费上限，单位是美元/百万 token。Claude 模型留空时用内置价格；其他模型留空时按偏高的 $2 / $10 估算，保证上限还能让目标停下来。免费的本地服务器填 0。
+**价格**用于花费上限，单位是美元/百万 token。Claude 模型留空时用内置价格；其他模型留空时按偏高的 $2 / $10 估算，保证上限还能让目标停下来。免费的本地服务器填 0。不想要上限时，把 `config.json` 的 `maxGoalCostUsd` 和 `maxLongGoalCostUsd` 设成 0。
 
 旧版本从 `config.json` 的 `plannerModel`、`executorModel`、`plannerEffort`、`executorEffort` 读模型，第一次打开时会沿用这些值；之后以设置界面为准。旧版本读的 `<游戏目录>/aiplayer/.env` 不再读取（改名后它会随文件夹搬到 `cogito/` 下），日志会提醒删掉它。
 
@@ -180,8 +183,9 @@ MCP 要求 agent 跑在同一台电脑上，而且只能由 agent 来问。链�
 | `autoScreenshotEdge` | `768` | 自动附带画面的长边 |
 | `screenshotMaxEdge` | `1280` | 模型主动要截图时的长边 |
 | `maxTurnsPerStep` / `maxReplans` | `30` / `6` | 单步和重新规划的上限 |
-| `maxGoalCostUsd` / `maxLongGoalCostUsd` | `1.0` / `10.0` | 单个目标的估算花费上限，超出就停止 |
+| `maxGoalCostUsd` / `maxLongGoalCostUsd` | `1.0` / `10.0` | 单个目标的估算花费上限，超出就停止；0 或负数表示不限 |
 | `mcpPort` / `mcpEnabled` | `25599` / `true` | MCP 服务 |
+| `mcpHost` | `127.0.0.1` | MCP 服务监听的地址；`0.0.0.0` 让别的电脑也能连（明文 HTTP） |
 
 ## 架构
 

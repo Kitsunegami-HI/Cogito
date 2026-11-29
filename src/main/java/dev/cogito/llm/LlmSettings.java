@@ -89,9 +89,9 @@ public final class LlmSettings {
             return baseUrl.isEmpty() || host(baseUrl).equalsIgnoreCase(host(kind.officialUrl));
         }
 
-        /** A local or relay server speaking the OpenAI API may need no key at all. */
+        /** A local server or a relay, whichever API it speaks, may need no key at all; only the maker's own API does. */
         public boolean keyOptional() {
-            return kind == Kind.OPENAI && !official();
+            return !official();
         }
 
         public Profile withKey(String key) {

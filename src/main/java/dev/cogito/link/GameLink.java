@@ -126,6 +126,12 @@ public final class GameLink {
         return settings.enabled();
     }
 
+    /** Whether the link is set to ws:// to another computer, for the overlay to say that it is not encrypted. */
+    public static boolean plaintext() {
+        LinkSettings.Settings current = settings;
+        return current.enabled() && LinkConfig.plaintextRemote(current.url());
+    }
+
     /** Whether the server took a screenshot in the last two seconds, for the overlay to say so. */
     public static boolean screenshotJustTaken() {
         return System.currentTimeMillis() - lastScreenshot < 2000;
@@ -161,7 +167,15 @@ public final class GameLink {
         }
         String version = modVersion();
         client.start(new LinkConfig(current.url(), current.token(), instance,
-                "Cogito/" + version + " (Minecraft " + minecraftVersion() + ")", current.certSha256(), current.allowInsecureLan()));
+                "Cogito/" + version + " (Minecraft " + minecraftVersion() + ")", current.certSha256()));
+        if (current.token().isBlank()) {
+            CogitoMod.LOG.warn("The link has no token, so it connects without one: a server that checks for one refuses it,"
+                    + " and one that does not lets any program that reaches it pose as this game.");
+        }
+        if (LinkConfig.plaintextRemote(current.url())) {
+            CogitoMod.LOG.warn("The link uses ws:// to another computer: the token and every message cross the network"
+                    + " unencrypted. wss:// or a private network such as Tailscale keeps them from being read.");
+        }
     }
 
     // ---- events: hooks only append ----

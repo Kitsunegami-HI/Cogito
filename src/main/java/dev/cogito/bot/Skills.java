@@ -255,7 +255,7 @@ final class Skills {
             BlockPos plant = Bot.call(() -> {
                 Vec3 eye = Bot.player().getEyePosition();
                 Vec3 middle = Vec3.atCenterOf(pos);
-                if (eye.distanceTo(middle) > Bot.REACH) {
+                if (eye.distanceTo(middle) > Bot.reach()) {
                     return null;
                 }
                 BlockHitResult hit = Bot.level().clip(new ClipContext(eye, middle, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, Bot.player()));
@@ -279,7 +279,7 @@ final class Skills {
     }
 
     private static boolean inReach(BlockPos pos) {
-        return Bot.call(() -> Bot.player().getEyePosition().distanceTo(Vec3.atCenterOf(pos)) <= Bot.REACH && Bot.visiblePoint(pos) != null);
+        return Bot.call(() -> Bot.player().getEyePosition().distanceTo(Vec3.atCenterOf(pos)) <= Bot.reach() && Bot.visiblePoint(pos) != null);
     }
 
     /**
@@ -330,7 +330,7 @@ final class Skills {
             BlockState state = level.getBlockState(pos);
             if (state.canBeReplaced() && state.getFluidState().isEmpty() && !body.intersects(new AABB(pos))
                     && level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)
-                    && eye.distanceTo(Vec3.atCenterOf(pos)) <= Bot.REACH - 0.3) {
+                    && eye.distanceTo(Vec3.atCenterOf(pos)) <= Bot.reach() - 0.3) {
                 out.add(pos.immutable());
             }
         }

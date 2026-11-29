@@ -106,6 +106,9 @@ public final class Overlay {
             }
         }
         String text = Component.translatable(key).getString();
+        if (GameLink.plaintext()) {
+            text += Component.translatable("cogito.link.tag.plain").getString();
+        }
         if (GameLink.screenshotJustTaken()) {
             text += Component.translatable("cogito.link.tag.screenshot").getString();
         }

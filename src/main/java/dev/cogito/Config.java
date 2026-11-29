@@ -22,6 +22,12 @@ public final class Config {
     public String vlaEndpoint = "";
     public int mcpPort = 25599;
     public boolean mcpEnabled = true;
+    /**
+     * Where the MCP server listens: 127.0.0.1 is this computer only. 0.0.0.0, or one of this computer's addresses, lets
+     * a client in WSL2, a virtual machine or on another computer reach it, over plain HTTP: the token and every call
+     * then cross that network unencrypted. The person's choice; the log says so at startup.
+     */
+    public String mcpHost = "127.0.0.1";
     /** Lets the AI drive screens outside a world: title screen, world list, server list. */
     public boolean allowMenus = false;
     /** Lets an MCP client hand control to the AI. The takeover key always wins regardless. */
@@ -33,9 +39,9 @@ public final class Config {
     public boolean legitMiningOnServers = true;
     public int maxTurnsPerStep = 30;
     public int maxReplans = 6;
-    /** Estimated spend per goal, in US dollars; the goal stops when it is reached. */
+    /** Estimated spend per goal, in US dollars; the goal stops when it is reached. 0 or less: no limit. */
     public double maxGoalCostUsd = 1.0;
-    /** The same for a long-term goal, which runs across many plans. */
+    /** The same for a long-term goal, which runs across many plans. 0 or less: no limit. */
     public double maxLongGoalCostUsd = 10.0;
     public int screenshotMaxEdge = 1280;
     /** The planner gets a picture of the game with every plan. */

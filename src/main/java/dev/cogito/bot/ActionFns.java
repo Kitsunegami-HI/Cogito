@@ -378,10 +378,12 @@ final class ActionFns {
         Aim aim = Bot.call(() -> {
             BlockState here = Bot.level().getBlockState(target);
             if (!here.canBeReplaced()) {
-                throw new ApiError("occupied", Bot.blockId(here) + " is already at " + target.toShortString());
+                throw new ApiError("occupied", Bot.blockId(here) + " is already at " + target.toShortString(),
+                        "to add to it (a second slab, more candles or sea pickles), useOn it with the item");
             }
             if (Bot.player().getBoundingBox().intersects(new net.minecraft.world.phys.AABB(target))) {
-                throw new ApiError("occupied", "you are standing in " + target.toShortString(), "step away first");
+                throw new ApiError("occupied", "you are standing in " + target.toShortString(),
+                        "step away first; a block you can stand in (torch, flower, rail, plate) goes in with useOn on the block below");
             }
             Vec3 eye = Bot.player().getEyePosition();
             Direction[] order = {Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST, Direction.UP};
@@ -393,7 +395,7 @@ final class ActionFns {
                 }
                 Direction face = side.getOpposite();
                 Vec3 point = Vec3.atCenterOf(neighbour).add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
-                if (eye.distanceTo(point) <= Bot.REACH + 0.5 && WorldFns.clearLine(eye, point.add(face.getStepX() * 0.01, face.getStepY() * 0.01, face.getStepZ() * 0.01))) {
+                if (eye.distanceTo(point) <= Bot.reach() + 0.5 && WorldFns.clearLine(eye, point.add(face.getStepX() * 0.01, face.getStepY() * 0.01, face.getStepZ() * 0.01))) {
                     // A right click on a table, chest, door or lever opens or flips it instead of placing; sneaking places.
                     boolean sneak = Bot.level().getBlockEntity(neighbour) != null || state.getMenuProvider(Bot.level(), neighbour) != null
                             || state.is(BlockTags.DOORS) || state.is(BlockTags.TRAPDOORS) || state.is(BlockTags.FENCE_GATES)

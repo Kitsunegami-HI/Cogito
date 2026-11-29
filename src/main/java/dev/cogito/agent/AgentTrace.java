@@ -47,8 +47,12 @@ final class AgentTrace {
             steps.add(J.obj("instruction", step.instruction(), "done_when", conditions, "run", run));
         }
         write("plan", J.obj("summary", plan.summary(), "complete", complete, "steps", steps));
-        AgentEvents.emit("plan", () -> J.obj("goal_id", AgentLoop.get().goalId(), "summary", plan.summary(), "complete", complete,
-                "thinking", thinking, "model", Llm.describe(Llm.Role.PLANNER), "steps", steps));
+        AgentEvents.emit("plan", () -> {
+            JsonObject row = J.obj("goal_id", AgentLoop.get().goalId(), "summary", plan.summary(), "complete", complete,
+                    "thinking", thinking, "model", Llm.describe(Llm.Role.PLANNER), "steps", steps);
+            J.put(row, "ref", AgentLoop.get().goalRef());
+            return row;
+        });
     }
 
     static void turn(Chat.Reply reply, String model) {

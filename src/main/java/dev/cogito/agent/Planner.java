@@ -130,13 +130,15 @@ final class Planner {
 
     static Output plan(Goal goal, String state, FrameGrabber.Frame image) {
         String history = goal.history();
-        String user = "Goal: " + goal.text
+        // Amendments always come with the goal: the history is trimmed from the front and would lose them.
+        String wanted = goal.textWithAmendments();
+        String user = "Goal: " + wanted
                 + (goal.longTerm ? "\nThis is a long-term goal. Plan only the next milestone, a few steps toward it; you will be asked again when they are done. Set complete only when the whole goal is achieved." : "")
                 + (image == null ? "" : "\nThe picture is what the player sees right now.")
                 + "\n\nCurrent state:\n" + state
                 + "\n\nFunctions a step can use:\n" + dev.cogito.bot.Api.index()
                 + "\n\nBlueprints to hand, for the blueprint tool:\n" + blueprintsToHand()
-                + "\n\nMemory:\n" + MemoryStore.planningContext(goal.text + " " + history)
+                + "\n\nMemory:\n" + MemoryStore.planningContext(wanted + " " + history)
                 + (history.isEmpty() ? "" : "\n\nWhat has happened so far on this goal:\n" + history);
         List<Chat.Part> content = new ArrayList<>();
         if (image != null) {

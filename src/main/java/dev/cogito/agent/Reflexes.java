@@ -404,8 +404,9 @@ public final class Reflexes {
         };
     }
 
+    /** The kind of creature, never its name: a name tag is text someone else chose, and this goes out as trusted. */
     private static String nameOf(Entity entity) {
-        return entity == null ? "something" : entity.getName().getString();
+        return entity == null ? "something" : entity.getType().getDescription().getString();
     }
 
     // ---- danger ----

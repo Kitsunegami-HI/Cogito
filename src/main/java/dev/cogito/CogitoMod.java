@@ -7,13 +7,16 @@ import dev.cogito.agent.GameEvents;
 import dev.cogito.agent.Reflexes;
 import dev.cogito.control.Control;
 import dev.cogito.control.VirtualInput;
+import dev.cogito.link.GameLink;
 import dev.cogito.mcp.McpServer;
 import dev.cogito.memory.WorldFacts;
+import dev.cogito.ui.LinkSettingsScreen;
 import dev.cogito.ui.LlmSettingsScreen;
 import dev.cogito.ui.Overlay;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
+import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -26,6 +29,7 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.event.lifecycle.ClientStoppingEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import org.lwjgl.glfw.GLFW;
@@ -52,6 +56,12 @@ public final class CogitoMod {
         NeoForge.EVENT_BUS.addListener(this::onChatSent);
         NeoForge.EVENT_BUS.addListener(this::onChatReceived);
         NeoForge.EVENT_BUS.addListener(this::onServerStarted);
+        NeoForge.EVENT_BUS.addListener(this::onClientStopping);
+    }
+
+    /** The game is closing: the linked server hears a goodbye instead of a dropped connection. */
+    private void onClientStopping(ClientStoppingEvent event) {
+        GameLink.shutdown();
     }
 
     /** Dev runs only: a second test client has no real account, so a world opened to LAN must not ask for one. */
@@ -74,8 +84,10 @@ public final class CogitoMod {
         if (!started) {
             started = true;
             Config.load();
+            Control.loadLock();
             McpServer.start();
             AgentLoop.get().start();
+            GameLink.start();
         }
         Minecraft mc = Minecraft.getInstance();
         while (SETTINGS_KEY.consumeClick()) {
@@ -114,6 +126,16 @@ public final class CogitoMod {
             event.setCanceled(true);
             GameEvents.add("guard", "Blocked the model settings screen while the AI was in control");
         }
+        // It holds the token, and says who may give this game goals.
+        if (Control.isAi() && event.getNewScreen() instanceof LinkSettingsScreen) {
+            event.setCanceled(true);
+            GameEvents.add("guard", "Blocked the link settings screen while the AI was in control");
+        }
+        // Rebinding the takeover key would leave the person without a way back.
+        if (Control.isAi() && event.getNewScreen() instanceof KeyBindsScreen) {
+            event.setCanceled(true);
+            GameEvents.add("guard", "Blocked the key binds screen while the AI was in control");
+        }
     }
 
     /** "!ai <goal>" typed by the person sets a goal and hands over control; it never reaches the server. */
@@ -121,6 +143,12 @@ public final class CogitoMod {
         String message = event.getMessage().trim();
         if (message.equals("!ai") || message.startsWith("!ai ")) {
             event.setCanceled(true);
+            if (Control.isAi()) {
+                // The AI's chat goes through the same sendChat, and this event fires for it too. The person's keys are
+                // dropped while the AI drives, so the line came from the AI, and only the person gives goals this way.
+                GameEvents.add("guard", "Ignored an !ai command sent while the AI was in control: only the person can use it");
+                return;
+            }
             AgentLoop.get().onPersonCommand(message.substring(3).trim());
         }
     }

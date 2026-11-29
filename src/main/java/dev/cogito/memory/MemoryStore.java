@@ -12,7 +12,6 @@ import dev.cogito.bot.J;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.core.BlockPos;
-import net.neoforged.fml.ModList;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -233,7 +232,7 @@ public final class MemoryStore {
     private static boolean appliesHere(String appliesTo) {
         for (String part : appliesTo.split("[,\\s]+")) {
             String name = part.trim().toLowerCase(Locale.ROOT);
-            if (name.isEmpty() || name.equals("vanilla") || name.equals("minecraft") || name.equals("all") || ModList.get().isLoaded(name)) {
+            if (name.isEmpty() || name.equals("vanilla") || name.equals("minecraft") || name.equals("all") || Mc.isModLoaded(name)) {
                 return true;
             }
         }
@@ -356,7 +355,7 @@ public final class MemoryStore {
         Matcher matcher = NAMESPACED_ID.matcher(text);
         while (matcher.find()) {
             String namespace = matcher.group(1);
-            if (!namespace.equals("minecraft") && ModList.get().isLoaded(namespace)) {
+            if (!namespace.equals("minecraft") && Mc.isModLoaded(namespace)) {
                 return namespace;
             }
         }

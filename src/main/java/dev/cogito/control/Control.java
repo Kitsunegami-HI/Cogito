@@ -2,6 +2,7 @@ package dev.cogito.control;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.cogito.compat.Input;
+import dev.cogito.compat.Mc;
 import dev.cogito.CogitoMod;
 import dev.cogito.Config;
 import dev.cogito.agent.AgentLoop;
@@ -9,7 +10,6 @@ import dev.cogito.agent.GameEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.PauseScreen;
-import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
 
 /**
  * Who owns the client right now. The person always wins: pressing the takeover key locks the AI out
@@ -57,7 +57,7 @@ public final class Control {
             return false;
         }
         Minecraft mc = Minecraft.getInstance();
-        if (mc.screen instanceof KeyBindsScreen) {
+        if (Mc.isKeyBindsScreen(mc.screen)) {
             return false;
         }
         InputConstants.Key bound = CogitoMod.TAKEOVER_KEY.getKey();

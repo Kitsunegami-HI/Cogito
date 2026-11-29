@@ -1,5 +1,6 @@
 package dev.cogito.bot;
 
+import dev.cogito.compat.FoodInfo;
 import dev.cogito.compat.Mc;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -16,7 +17,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -88,7 +88,7 @@ final class WorldFns {
             return null;
         });
         Api.read("waitForChunksToLoad()", "wait until the view around you has finished loading", args -> {
-            boolean ready = Bot.waitUntil(() -> Bot.mc().levelRenderer.hasRenderedAllSections(), 20000);
+            boolean ready = Bot.waitUntil(() -> Mc.hasRenderedAllSections(Bot.mc()), 20000);
             return J.obj("loaded", ready);
         });
     }
@@ -119,7 +119,7 @@ final class WorldFns {
         if (!p.getActiveEffects().isEmpty()) {
             JsonObject effects = new JsonObject();
             for (net.minecraft.world.effect.MobEffectInstance effect : p.getActiveEffects()) {
-                effects.addProperty(effect.getEffect().unwrapKey().map(Mc::key).orElse("unknown"),
+                effects.addProperty(Mc.effectId(effect),
                         effect.isInfiniteDuration() ? -1 : effect.getDuration() / 20);
             }
             out.add("effects_seconds_left", effects);
@@ -199,7 +199,7 @@ final class WorldFns {
      */
     private static String blockEntityData(BlockEntity entity) {
         try {
-            String text = entity.saveWithoutMetadata(Bot.level().registryAccess()).toString();
+            String text = Mc.blockEntityTag(entity, Bot.level()).toString();
             return text.length() > DATA_CLIP ? text.substring(0, DATA_CLIP) + "…" : text;
         } catch (RuntimeException e) {
             return "unreadable: " + e;
@@ -228,7 +228,7 @@ final class WorldFns {
         JsonObject out = Bot.stackJson(stack);
         out.addProperty("max_stack", stack.getMaxStackSize());
         out.add("tooltip", tooltip(stack));
-        var food = stack.get(net.minecraft.core.component.DataComponents.FOOD);
+        FoodInfo food = Mc.food(stack);
         if (food != null) {
             out.add("food", J.obj("nutrition", food.nutrition(), "saturation", food.saturation()));
         }
@@ -244,7 +244,7 @@ final class WorldFns {
 
     private static JsonArray tooltip(ItemStack stack) {
         JsonArray lines = new JsonArray();
-        List<Component> text = stack.getTooltipLines(Item.TooltipContext.of(Bot.level()), Bot.player(), TooltipFlag.NORMAL);
+        List<Component> text = Mc.tooltipLines(stack, Bot.level(), Bot.player());
         text.forEach(line -> lines.add(line.getString()));
         return lines;
     }

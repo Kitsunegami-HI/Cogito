@@ -11,6 +11,7 @@ import net.minecraft.server.packs.PackType;
 import net.minecraft.util.context.ContextMap;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
@@ -89,6 +90,26 @@ public final class Recipes {
     public static RecipeManager everyRecipe() {
         IntegratedServer server = Bot.mc().getSingleplayerServer();
         return server == null ? null : server.getRecipeManager();
+    }
+
+    public static Object machineSource() {
+        return everyRecipe();
+    }
+
+    public static List<RecipeView.Machine> machineRecipes(Object source) {
+        RecipeManager manager = (RecipeManager) source;
+        RegistryOps<JsonElement> ops = Bot.level().registryAccess().createSerializationContext(JsonOps.INSTANCE);
+        List<RecipeView.Machine> entries = new ArrayList<>();
+        for (RecipeHolder<?> holder : manager.getRecipes()) {
+            Recipe<?> recipe = holder.value();
+            if (recipe instanceof CraftingRecipe) {
+                continue;
+            }
+            Recipe.CODEC.encodeStart(ops, recipe).result()
+                    .filter(JsonElement::isJsonObject)
+                    .ifPresent(json -> entries.add(new RecipeView.Machine(id(holder), json.getAsJsonObject())));
+        }
+        return entries;
     }
 
     public static String id(RecipeHolder<?> holder) {

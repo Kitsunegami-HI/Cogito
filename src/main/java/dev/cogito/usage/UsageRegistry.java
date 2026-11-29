@@ -251,7 +251,7 @@ public final class UsageRegistry {
     /** Where the blocks a declaration is about stand, so that nobody plans a step to go and look, or to fetch another. */
     private static void addPlaces(JsonObject row, Declaration declaration) {
         JsonObject near = Bot.call(() -> blocksNear(declaration));
-        if (!near.isEmpty()) {
+        if (near.size() > 0) {
             row.add("near", near);
         }
     }

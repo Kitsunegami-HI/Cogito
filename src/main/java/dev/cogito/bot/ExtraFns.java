@@ -10,21 +10,17 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import dev.cogito.Config;
 import dev.cogito.control.VirtualInput;
 import net.minecraft.client.Options;
-import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.inventory.BookEditScreen;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundSetCommandBlockPacket;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.damagesource.CombatRules;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.ChatVisiblity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.CommandBlockEntity;
@@ -53,7 +49,7 @@ final class ExtraFns {
         Api.act("setSettings([view_distance],[main_hand],[chat],[chat_colors])", "change client settings for now; main_hand left or right; chat enabled, commands or hidden", ExtraFns::setSettings);
         Api.read("getExplosionDamages(x,y,z,power,[entity_id],[raw=false])", "the damage an explosion of this power at a point would do to you or an entity, through what stands in between and armor; raw leaves armor out. Power: creeper 3, TNT 4, bed in the nether 5", ExtraFns::explosionDamages);
         Api.act("acceptResourcePack()", "press Yes on a server's resource pack prompt", args -> answerPackPrompt(CommonComponents.GUI_YES, CommonComponents.GUI_PROCEED));
-        Api.act("denyResourcePack()", "press No on a server's resource pack prompt; if the pack is required this disconnects", args -> answerPackPrompt(CommonComponents.GUI_NO, CommonComponents.GUI_DISCONNECT));
+        Api.act("denyResourcePack()", "press No on a server's resource pack prompt; if the pack is required this disconnects", args -> answerPackPrompt(CommonComponents.GUI_NO, Mc.disconnectLabel()));
     }
 
     // ---- books ----
@@ -103,11 +99,10 @@ final class ExtraFns {
         return Bot.call(() -> {
             ItemStack held = Bot.player().getMainHandItem();
             JsonObject out = J.obj("held", Bot.itemId(held));
-            var written = held.get(DataComponents.WRITTEN_BOOK_CONTENT);
-            var draft = held.get(DataComponents.WRITABLE_BOOK_CONTENT);
-            out.addProperty("pages", written != null ? written.pages().size() : draft != null ? draft.pages().size() : 0);
-            if (written != null) {
-                out.addProperty("title", written.title().raw());
+            out.addProperty("pages", Mc.bookPages(held));
+            String savedTitle = Mc.bookTitle(held);
+            if (savedTitle != null && !savedTitle.isEmpty()) {
+                out.addProperty("title", savedTitle);
             }
             return out;
         });
@@ -306,8 +301,7 @@ final class ExtraFns {
                 };
             }
             if (!raw && entity instanceof LivingEntity living) {
-                damage = CombatRules.getDamageAfterAbsorb(living, damage, Bot.level().damageSources().generic(), living.getArmorValue(),
-                        (float) living.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
+                damage = Mc.damageAfterArmor(living, damage, Bot.level().damageSources().generic());
             }
             return J.obj("damage", Math.round(damage * 10) / 10.0, "exposure", Math.round(seen * 100) / 100.0,
                     "kills", entity instanceof LivingEntity living && damage >= living.getHealth());
@@ -317,7 +311,7 @@ final class ExtraFns {
     // ---- resource packs ----
 
     private static JsonElement answerPackPrompt(Component... labels) {
-        if (Bot.call(() -> !(Bot.mc().screen instanceof ConfirmScreen) || !Bot.mc().screen.getClass().getSimpleName().contains("PackConfirm"))) {
+        if (Bot.call(() -> !Mc.isPackConfirmScreen(Bot.mc().screen))) {
             throw new ApiError("no_window", "no resource pack prompt is showing");
         }
         return J.obj("pressed", WindowFns.pressWidget(labels));

@@ -1,58 +1,39 @@
 package dev.cogito.bot;
 
 import dev.cogito.compat.Mc;
+import dev.cogito.compat.RecipeView;
 import dev.cogito.compat.Recipes;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.mojang.serialization.JsonOps;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.RegistryOps;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.item.crafting.RecipeManager;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Every non-crafting recipe, of any mod, read through the game's own recipe codec: the JSON shows what the
+ * Every non-crafting recipe, of any mod, read through {@link Recipes}: the JSON shows what the
  * machine takes and makes without knowing the mod. Where the client holds no recipes (a server on
  * Minecraft 26.1 keeps them to itself), the answer says so instead of looking like "no recipe".
  */
 final class MachineRecipes {
     private static final int CLIP = 400;
 
-    private record Entry(String id, JsonObject json) {}
-
-    private static RecipeManager cachedFor;
-    private static List<Entry> cache = List.of();
+    private static Object cachedFor;
+    private static List<RecipeView.Machine> cache = List.of();
 
     private MachineRecipes() {}
 
-    private static List<Entry> all() {
-        RecipeManager manager = Recipes.everyRecipe();
-        if (manager == null) {
+    private static List<RecipeView.Machine> all() {
+        Object source = Recipes.machineSource();
+        if (source == null) {
             return null;
         }
-        if (manager != cachedFor) {
-            RegistryOps<JsonElement> ops = Bot.level().registryAccess().createSerializationContext(JsonOps.INSTANCE);
-            List<Entry> entries = new ArrayList<>();
-            for (RecipeHolder<?> holder : manager.getRecipes()) {
-                Recipe<?> recipe = holder.value();
-                if (recipe instanceof CraftingRecipe) {
-                    continue;
-                }
-                // A recipe its mod cannot write out is skipped, not fatal: the others still answer.
-                Recipe.CODEC.encodeStart(ops, recipe).result()
-                        .filter(JsonElement::isJsonObject)
-                        .ifPresent(json -> entries.add(new Entry(Recipes.id(holder), json.getAsJsonObject())));
-            }
-            cache = entries;
-            cachedFor = manager;
+        if (source != cachedFor) {
+            cache = Recipes.machineRecipes(source);
+            cachedFor = source;
         }
         return cache;
     }
@@ -73,14 +54,14 @@ final class MachineRecipes {
     }
 
     private static JsonObject rows(List<String> needles, String[] fields, int limit) {
-        List<Entry> entries = all();
+        List<RecipeView.Machine> entries = all();
         if (entries == null) {
             return J.obj("machine_recipes", new JsonArray(), "machine_recipes_note",
                     "a server does not share its machine recipes with the client; JEI, the mod's text or the window itself may show them");
         }
         JsonArray out = new JsonArray();
         int total = 0;
-        for (Entry entry : entries) {
+        for (RecipeView.Machine entry : entries) {
             if (mentions(entry.json(), fields, needles)) {
                 total++;
                 if (out.size() < limit) {

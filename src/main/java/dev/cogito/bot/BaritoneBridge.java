@@ -33,7 +33,6 @@ import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -83,7 +82,7 @@ final class BaritoneBridge {
             return;
         }
         try {
-            BlockOptionalMeta.ServerLevelStub.fastCreate().registryAccess();
+            Mc.prepareBaritoneDrops();
         } catch (RuntimeException | LinkageError e) {
             CogitoMod.LOG.warn("Could not load Baritone's block drop data ahead of mining: {}", e.toString());
         }
@@ -136,7 +135,7 @@ final class BaritoneBridge {
         }
         try {
             BlockState state = block.defaultBlockState();
-            return !state.is(BlockTags.CLIMBABLE) && state.isPathfindable(PathComputationType.LAND)
+            return !state.is(BlockTags.CLIMBABLE) && Mc.isPathfindableLand(state)
                     && !state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty()
                     && !state.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
         } catch (RuntimeException e) {

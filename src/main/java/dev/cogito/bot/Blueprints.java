@@ -12,8 +12,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.Item;
@@ -160,7 +158,7 @@ public final class Blueprints {
                 return Blueprint.parseText(name, Files.readString(file), source);
             }
             if (lower.endsWith(".nbt")) {
-                return readStructure(name, NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()), source);
+                return readStructure(name, Mc.readCompressedNbt(file), source);
             }
         } catch (IOException e) {
             throw new ApiError("blueprint_error", "could not read " + source + ": " + e);
@@ -674,11 +672,11 @@ public final class Blueprints {
         if (tall) {
             ensureScaffolding();
         }
-        if (got.isEmpty() && lastFailure != null) {
+        if (got.size() == 0 && lastFailure != null) {
             throw new ApiError(lastFailure.kind, "could not get any of the materials: " + failed, lastFailure.hint);
         }
         JsonObject out = J.obj("obtained", got, "partial", partial);
-        if (!failed.isEmpty()) {
+        if (failed.size() > 0) {
             out.add("could_not_get", failed);
         }
         return out;

@@ -1,8 +1,8 @@
 # Cogito（原型）
 
-*An AI that plays Minecraft through a real client: plans, skills, reflexes and vision, with the person able to take back control at any time. NeoForge 26.1.2 and 1.21.1, client only.*
+*An AI that plays Minecraft through a real client: plans, skills, reflexes and vision, with the person able to take back control at any time. NeoForge 26.1.2, NeoForge 1.21.1 and Forge 1.20.1, client only.*
 
-把一个真实的 Minecraft 客户端交给 AI 操作。适用于 NeoForge 26.1.2 和 NeoForge 1.21.1，只需装在客户端。
+把一个真实的 Minecraft 客户端交给 AI 操作。适用于 NeoForge 26.1.2、NeoForge 1.21.1 和 Forge 1.20.1，只需装在客户端。
 
 名字取自“我思故我在”（cogito, ergo sum），和编程法术的 [Logos](https://github.com/MagicFoxDemon/MinecraftLogosMod) 是一对：Logos 是写成法术的言语，Cogito 是会思考、会动手的玩家。0.2.0 及以前叫 AI Player，见[改名](#改名)。
 
@@ -21,8 +21,8 @@
 
 ## 安装
 
-1. 构建对应版本的 jar 放进 `mods`：26.1.2 是 `build/libs/cogito-0.3.0.jar`，1.21.1 是 `versions/1.21.1/build/libs/cogito-0.3.0+mc1.21.1.jar`。jar 约 116MB，几乎全是三家的 SDK：OpenAI 的约 75MB，Anthropic 的约 39MB，Gemini 的连同 Google 的依赖约 12MB。
-2. 可选但推荐：把对应版本的 Baritone 也放进 `mods`：26.1.2 用 `libs/baritone-api-neoforge-1.18.0.jar`，1.21.1 用 `libs/baritone-api-neoforge-1.11.3.jar`。没有它时 `goto` 只能直线走，`collectBlock` 不可用。
+1. 构建对应版本的 jar 放进 `mods`：26.1.2 是 `build/libs/cogito-0.3.0.jar`，1.21.1 是 `versions/1.21.1/build/libs/cogito-0.3.0+mc1.21.1.jar`，1.20.1（Forge）是 `versions/1.20.1/build/libs/cogito-0.3.0+mc1.20.1-forge.jar`。jar 约 116MB，几乎全是三家的 SDK：OpenAI 的约 75MB，Anthropic 的约 39MB，Gemini 的连同 Google 的依赖约 12MB。
+2. 可选但推荐：把对应版本的 Baritone 也放进 `mods`：26.1.2 用 `libs/baritone-api-neoforge-1.18.0.jar`，1.21.1 用 `libs/baritone-api-neoforge-1.11.3.jar`，1.20.1 用 `libs/baritone-api-forge-1.10.5.jar`。没有它时 `goto` 只能直线走，`collectBlock` 不可用。
 3. 在游戏里按 F9（或者模组列表里 Cogito 的“配置”按钮）打开模型设置，选提供商、填密钥。见下面的[模型提供商](#模型提供商)。
 
 ```bash
@@ -49,21 +49,23 @@
 
 ### 多个 Minecraft 版本
 
-仓库根目录构建 26.1.2，`versions/1.21.1/` 构建 1.21.1。两边共用 `gradle/cogito.gradle`，上面的命令都能用，只是要加 `-p versions/1.21.1`：
+仓库根目录构建 26.1.2（NeoForge），`versions/1.21.1/` 构建 1.21.1（NeoForge），`versions/1.20.1/` 构建 1.20.1（Forge）。三边共用 `gradle/cogito.gradle`，上面的命令都能用，只是子版本要加 `-p versions/<版本>`：
 
 ```bash
 ./gradlew -p versions/1.21.1 build
+./gradlew -p versions/1.20.1 build
 ```
 
 ```bash
 ./gradlew -p versions/1.21.1 runClient "-PquickPlay=AI Test 1_21_1"
+./gradlew -p versions/1.20.1 runClient
 ```
 
-`-PquickPlay=<存档>` 让开发运行直接进那个存档，两个版本都能用。1.21.1 的开发运行目录是 `versions/1.21.1/run`，MCP 端口设成 25602（26.1.2 的是 25601，真正实例的是默认的 25599）。
+`-PquickPlay=<存档>` 让开发运行直接进那个存档（26.1.2 / 1.21.1 与 1.20.1 均可传入）。1.21.1 的开发运行目录是 `versions/1.21.1/run`（MCP 端口 25602），1.20.1 的开发运行目录是 `versions/1.20.1/run`（MCP 端口 25603；26.1.2 是 25601，真正实例是默认的 25599）。
 
-代码的分法：两个版本都能原样编译的代码放在 `src/main`。两个版本写法不同的部分，放在 `versions/<版本>/src/main` 里，类名相同，大多在 `dev.cogito.compat` 下：`Mc`（id、维度、时间、选中格、高度、标签、燃料、穿戴、槽位点击、NBT、按键绑定）、`Input`（键鼠事件）、`Recipes`（配方从哪来）、`Frames`（截图）、`Canvas`（界面提示）、`Widgets`（设置界面的按钮和滚动）。输入相关的 mixin，以及 `MinecraftMixin` 和 `ClientPacketListenerMixin`，也是每个版本各一份。共用代码只调用这些类，所以加一个版本主要是写一份新的 `versions/<版本>/`。
+代码的分法：所有版本都能原样编译的代码放在 `src/main`（遵循 Java 17 源码兼容性以支持 1.20.1）。各版本写法不同的部分，放在 `versions/<版本>/src/main` 里，类名相同，大多在 `dev.cogito.compat` 下：`Mc`（id、维度、时间、选中格、交互距离、高度、标签、燃料、穿戴、食物、药水、槽位点击、NBT、按键绑定、资源包提示框、Baritone 掉落准备）、`SdkProviders`（创建三家模型提供商客户端）、`BrewingCompat`（药水条目与酿造配对）、`Input`（键鼠事件）、`Recipes`（配方从哪来）、`Frames`（截图）、`Canvas`（界面提示）、`Widgets`（设置界面的按钮与布局）、`ScrollableScreen`（鼠标滚轮签名差异）。输入相关的 mixin，以及 `MinecraftMixin`、`ClientPacketListenerMixin`、`ClientAdvancementsAccessor`（1.20.1 另有 `RecipeManagerMixin`），和各端 `@Mod` 入口 `CogitoMod`、Mod 元数据模板，也是每个版本各一份。共用代码只调用 `CogitoClient` 和上述兼容层，所以加一个版本主要是写一份新的 `versions/<版本>/`。
 
-每个版本的 `gradle.properties` 写着它和别的版本不一样的地方：Minecraft、NeoForge、Java 版本，对应的 Baritone，以及游戏自带的库（`game_libs`）。这些库不打进 jar，编译和运行都用游戏的版本。1.21.1 自带的 Guava、Gson、httpclient 比 SDK 要的旧，SDK 在这些旧版本上实测能用。数据集模块只接在 26.1.2 上。
+每个版本的 `gradle.properties` 写着它和别的版本不一样的地方：Minecraft、NeoForge 或 Forge、Java 版本，对应的 Baritone，以及游戏自带的库（`game_libs`）。这些库不打进 jar，编译和运行都用游戏的版本（1.21.1 与 1.20.1 自带的 Guava、Gson、httpclient 等比 SDK 要的旧，1.20.1 运行在 Java 17 上，Forge 通过 `net.neoforged.moddev.legacyforge` 与 `reobfJar` 完成 SRG 重混淆及 Mixin refmap 打包；为避免 1.20.1 中 `kotlin-stdlib`、OkHttp、Jackson 等与 Kotlin for Forge 或其他 mod 在 Forge JPMS 模块层冲突，1.20.1 将 41 个 SDK 依赖和 `cogito-providers.jar` 打在 jar 内的 `META-INF/cogito-sdk/`，运行时按哈希解压并用子优先 `URLClassLoader` 隔离加载，不在 `META-INF/jarjar/` 暴露任何模块）。数据集模块只接在 26.1.2 上。
 
 测试多人路径时，先让第一个客户端开放局域网（`/publish true survival 25565`），再运行第二个客户端。它用 `run2` 目录和玩家名 `Bot2`，`run2/cogito/config.json` 里要把 `mcpPort` 改成别的端口：
 
@@ -435,7 +437,7 @@ usage <声明 id> <只读动作> [参数 JSON]
 
 ## 接口覆盖
 
-除特别说明外，全部在真实客户端里跑过，NeoForge 26.1.2.112。1.21.1（NeoForge 21.1.267）只跑过下面“测试过的端到端场景”里写明的部分。
+除特别说明外，全部在真实客户端里跑过，NeoForge 26.1.2.112。1.21.1（NeoForge 21.1.267）只跑过下面“测试过的端到端场景”里写明的部分；1.20.1（Forge 47.4.0）目前完成了编译打包检查与客户端/MCP 冒烟启动（尚未做世界内实机游玩测试）。
 
 | 分类 | 函数 |
 | --- | --- |
@@ -487,6 +489,7 @@ usage <声明 id> <只读动作> [参数 JSON]
 
 | 场景 | 结果 | 约花费 |
 | --- | --- | --- |
+| 1.20.1（Forge 47.4.0）开发运行与 `-PtestBuiltJar` 冒烟启动（未进存档游玩） | 零 Forge `jarJar` 模块（41 个 SDK 库与 `cogito-providers.jar` 改打在 `META-INF/cogito-sdk/` 并由子优先类加载器隔离加载），Java 17 下模拟父加载器预置 `kotlin.Unit` 测通 Anthropic / OpenAI / Gemini；客户端中 SRG `cogito.refmap.json`、Baritone 1.10.5 均正常加载，MCP `initialize` 与 `tools/list` 返回 11 个工具（尚未测试世界内行为） | $0 |
 | 1.21.1 开发运行，新建的森林世界（简单），全程通过 MCP | 第一次让 Baritone 挖东西时游戏卡死不动：它要先读原版数据包算方块掉落，读完的最后一步排在游戏线程上，可它正是在游戏线程上等这一步。现在挖之前先在工作线程里把这份数据读好（两个版本都这样做）。之后：屏幕工具点过引导页、标题页和建世界页，打字、Esc 都送到了，截图颜色正常，提示条和 AI 光标画出来了。不用模型的 `obtain`：空手到木镐 43 秒，接着石镐 40 秒、两块木炭 76 秒（建熔炉、做木斧、放燃料、取出）；`recipesFor` 读出合成和熔炼配方，`potions`、`findBlocks`、`status`（群系、时间）正常。Haiku 目标“做个箱子放在旁边，把石镐放进去”：一次规划、三步完成 | $0.0037 |
 | 1.21.1 发行版（`-PreleaseTest`）：全新游戏目录，`mods` 里只有本体和 Baritone 1.11.3，密钥只来自启动进程的环境变量 | 42 个库都从 jar 里加载。目标“打招呼，再说站在什么群系”：规划层看着画面说了“snowy spruce hills”，聊天里发了 Hello 和 grove | $0.0029 |
 | 改成多版本之后的 26.1.2 开发运行（`AI Test A`） | 配方、空手到木镐 57 秒、截图和提示条都正常；打包的库和改之前一样 | $0 |

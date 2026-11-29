@@ -43,7 +43,7 @@ import java.util.Set;
  * servers, other makers' compatible endpoints). Those differ in what they accept, so the optional parts of a request
  * are dropped one by one when a server refuses them.
  */
-final class OpenAiProvider implements Provider {
+public final class OpenAiProvider implements Provider {
     private static final Map<String, String[]> OPTIONS = new LinkedHashMap<>();
     /** Fields some servers use to hand back the model's reasoning; it has to go back with the reply. */
     private static final List<String> REASONING_FIELDS = List.of("reasoning_content", "reasoning");
@@ -57,7 +57,7 @@ final class OpenAiProvider implements Provider {
     private final OpenAIClient client;
     private final Rejected rejected = new Rejected();
 
-    OpenAiProvider(LlmSettings.Profile profile, String key) {
+    public OpenAiProvider(LlmSettings.Profile profile, String key) {
         client = OpenAIOkHttpClient.builder()
                 // A local server needs no key, but the SDK wants one to send.
                 .apiKey(key.isEmpty() ? "none" : key)
@@ -109,16 +109,17 @@ final class OpenAiProvider implements Provider {
         @Override
         public void user(List<Chat.Part> parts) {
             ChatCompletionUserMessageParam.Builder message = ChatCompletionUserMessageParam.builder();
-            if (parts.size() == 1 && parts.getFirst() instanceof Chat.Text text) {
+            if (parts.size() == 1 && parts.get(0) instanceof Chat.Text text) {
                 // Plain text, which every server understands.
                 message.content(text.text());
             } else {
                 List<ChatCompletionContentPart> content = new ArrayList<>();
                 for (Chat.Part part : parts) {
-                    switch (part) {
-                        case Chat.Text text -> content.add(ChatCompletionContentPart.ofText(
+                    if (part instanceof Chat.Text text) {
+                        content.add(ChatCompletionContentPart.ofText(
                                 ChatCompletionContentPartText.builder().text(text.text()).build()));
-                        case Chat.Image image -> content.add(ChatCompletionContentPart.ofImageUrl(ChatCompletionContentPartImage.builder()
+                    } else if (part instanceof Chat.Image image) {
+                        content.add(ChatCompletionContentPart.ofImageUrl(ChatCompletionContentPartImage.builder()
                                 .imageUrl(ChatCompletionContentPartImage.ImageUrl.builder()
                                         .url("data:image/png;base64," + Base64.getEncoder().encodeToString(image.frame().png()))
                                         .build())
@@ -199,7 +200,7 @@ final class OpenAiProvider implements Provider {
             if (completion.choices().isEmpty()) {
                 throw new LlmException("the server sent a reply with no choices", false);
             }
-            ChatCompletion.Choice choice = completion.choices().getFirst();
+            ChatCompletion.Choice choice = completion.choices().get(0);
             ChatCompletionMessage message = choice.message();
             ChatCompletionAssistantMessageParam param = message.toParam();
             String thinking = "";

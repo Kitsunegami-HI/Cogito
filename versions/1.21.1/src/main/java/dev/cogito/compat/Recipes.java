@@ -1,7 +1,10 @@
 package dev.cogito.compat;
 
+import com.google.gson.JsonElement;
+import com.mojang.serialization.JsonOps;
 import dev.cogito.bot.Bot;
 import net.minecraft.core.NonNullList;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.AbstractCookingRecipe;
@@ -61,6 +64,26 @@ public final class Recipes {
     /** The recipe manager that holds every recipe of every mod. */
     public static RecipeManager everyRecipe() {
         return manager();
+    }
+
+    public static Object machineSource() {
+        return everyRecipe();
+    }
+
+    public static List<RecipeView.Machine> machineRecipes(Object source) {
+        RecipeManager manager = (RecipeManager) source;
+        RegistryOps<JsonElement> ops = Bot.level().registryAccess().createSerializationContext(JsonOps.INSTANCE);
+        List<RecipeView.Machine> entries = new ArrayList<>();
+        for (RecipeHolder<?> holder : manager.getRecipes()) {
+            Recipe<?> recipe = holder.value();
+            if (recipe instanceof CraftingRecipe) {
+                continue;
+            }
+            Recipe.CODEC.encodeStart(ops, recipe).result()
+                    .filter(JsonElement::isJsonObject)
+                    .ifPresent(json -> entries.add(new RecipeView.Machine(id(holder), json.getAsJsonObject())));
+        }
+        return entries;
     }
 
     public static String id(RecipeHolder<?> holder) {

@@ -1,5 +1,6 @@
 package dev.cogito.compat;
 
+import com.google.gson.JsonObject;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -17,4 +18,7 @@ public final class RecipeView {
 
     /** A plain furnace recipe: any one of the inputs gives the result. */
     public record Smelting(List<Item> inputs, ItemStack result) {}
+
+    /** A non-crafting recipe encoded as JSON for the AI to inspect. */
+    public record Machine(String id, JsonObject json) {}
 }

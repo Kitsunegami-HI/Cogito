@@ -1,0 +1,27 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.cogito.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "cogito.refmap.json",
+  "mixins": [
+    "RecipeManagerMixin"
+  ],
+  "client": [
+    "BlockItemAccessor",
+    "ClientAdvancementsAccessor",
+    "ClientPacketListenerMixin",
+    "ContainerScreenAccessor",
+    "FishingHookAccessor",
+    "GuiAccessor",
+    "InputConstantsMixin",
+    "KeyboardHandlerInvoker",
+    "KeyboardHandlerMixin",
+    "MinecraftMixin",
+    "MouseHandlerInvoker",
+    "MouseHandlerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

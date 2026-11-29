@@ -1,5 +1,6 @@
 package dev.cogito.bot;
 
+import dev.cogito.compat.FoodInfo;
 import dev.cogito.compat.Mc;
 import com.google.gson.JsonArray;
 import dev.cogito.memory.MemoryStore;
@@ -12,7 +13,6 @@ import net.minecraft.client.gui.screens.inventory.AbstractFurnaceScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
@@ -21,11 +21,9 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.inventory.AbstractFurnaceMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -679,7 +677,7 @@ final class Skills {
             int total = 0;
             for (int i = 0; i < 36; i++) {
                 ItemStack stack = inventory.getItem(i);
-                FoodProperties food = stack.get(DataComponents.FOOD);
+                FoodInfo food = Mc.food(stack);
                 if (food != null) {
                     total += food.nutrition() * stack.getCount();
                 }
@@ -698,9 +696,9 @@ final class Skills {
         List<FoodChoice> out = new ArrayList<>();
         for (Map.Entry<Item, Integer> entry : have.entrySet()) {
             Item result = recipes.smeltsInto(entry.getKey());
-            FoodProperties cooked = result == null ? null : new ItemStack(result).get(DataComponents.FOOD);
+            FoodInfo cooked = result == null ? null : Mc.food(new ItemStack(result));
             if (cooked != null) {
-                FoodProperties before = new ItemStack(entry.getKey()).get(DataComponents.FOOD);
+                FoodInfo before = Mc.food(new ItemStack(entry.getKey()));
                 int gain = cooked.nutrition() - (before == null ? 0 : before.nutrition());
                 if (gain > 0) {
                     out.add(new FoodChoice(result, entry.getKey(), true, entry.getValue(), 1, cooked.nutrition(), cooked.saturation(), gain, false, Map.of(entry.getKey(), 1)));
@@ -708,7 +706,7 @@ final class Skills {
             }
         }
         for (Item item : BuiltInRegistries.ITEM) {
-            FoodProperties food = new ItemStack(item).get(DataComponents.FOOD);
+            FoodInfo food = Mc.food(new ItemStack(item));
             if (food == null) {
                 continue;
             }
@@ -730,7 +728,7 @@ final class Skills {
                 boolean valuable = false;
                 for (Map.Entry<Item, Integer> use : uses.entrySet()) {
                     rounds = Math.min(rounds, have.getOrDefault(use.getKey(), 0) / use.getValue());
-                    FoodProperties inside = new ItemStack(use.getKey()).get(DataComponents.FOOD);
+                    FoodInfo inside = Mc.food(new ItemStack(use.getKey()));
                     eaten += inside == null ? 0 : inside.nutrition() * use.getValue();
                     valuable |= VALUABLE.contains(use.getKey());
                 }
@@ -750,7 +748,7 @@ final class Skills {
         JsonArray carried = new JsonArray();
         Obtain.carried().forEach((item, count) -> {
             ItemStack stack = new ItemStack(item);
-            FoodProperties food = stack.get(DataComponents.FOOD);
+            FoodInfo food = Mc.food(stack);
             if (food != null) {
                 JsonObject row = J.obj("item", idOf(item), "count", count, "nutrition", food.nutrition(), "saturation", Math.round(food.saturation() * 10) / 10.0);
                 if (Bot.cooksIntoBetterFood(stack)) {
@@ -1376,13 +1374,7 @@ final class Skills {
     }
 
     static double attackDamage(ItemStack stack) {
-        double[] total = {0};
-        stack.forEachModifier(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
-            if (attribute.is(Attributes.ATTACK_DAMAGE)) {
-                total[0] += modifier.amount();
-            }
-        });
-        return total[0];
+        return Mc.attackDamageBonus(stack);
     }
 
     private static int foodCarried() {
@@ -1391,7 +1383,7 @@ final class Skills {
             int total = 0;
             for (int i = 0; i < 36; i++) {
                 ItemStack stack = inventory.getItem(i);
-                if (stack.has(DataComponents.FOOD) && !stack.is(Items.ROTTEN_FLESH) && !stack.is(Items.SPIDER_EYE)) {
+                if (Mc.isFood(stack) && !stack.is(Items.ROTTEN_FLESH) && !stack.is(Items.SPIDER_EYE)) {
                     total += stack.getCount();
                 }
             }
@@ -1663,13 +1655,7 @@ final class Skills {
     // ---- armor ----
 
     private static double armorValue(ItemStack stack, EquipmentSlot slot) {
-        double[] total = {0};
-        stack.forEachModifier(slot, (attribute, modifier) -> {
-            if (attribute.is(Attributes.ARMOR)) {
-                total[0] += modifier.amount();
-            }
-        });
-        return total[0];
+        return Mc.armorBonus(stack, slot);
     }
 
     private static JsonElement equipBestArmor() {

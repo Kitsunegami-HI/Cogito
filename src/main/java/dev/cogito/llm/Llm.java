@@ -1,6 +1,7 @@
 package dev.cogito.llm;
 
 import com.google.gson.JsonObject;
+import dev.cogito.compat.SdkProviders;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -93,11 +94,7 @@ public final class Llm {
 
     private static Provider create(LlmSettings.Profile profile) {
         String key = LlmSettings.key(profile).value();
-        return switch (profile.kind()) {
-            case ANTHROPIC -> new AnthropicProvider(profile, key);
-            case OPENAI -> new OpenAiProvider(profile, key);
-            case GEMINI -> new GeminiProvider(profile, key);
-        };
+        return SdkProviders.create(profile, key);
     }
 
     private static void closeQuietly(Provider provider) {

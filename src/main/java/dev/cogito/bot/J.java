@@ -20,12 +20,17 @@ public final class J {
     }
 
     public static void put(JsonObject out, String key, Object value) {
-        switch (value) {
-            case null -> { }
-            case JsonElement element -> out.add(key, element);
-            case Number number -> out.addProperty(key, number);
-            case Boolean bool -> out.addProperty(key, bool);
-            default -> out.addProperty(key, value.toString());
+        if (value == null) {
+            return;
+        }
+        if (value instanceof JsonElement element) {
+            out.add(key, element);
+        } else if (value instanceof Number number) {
+            out.addProperty(key, number);
+        } else if (value instanceof Boolean bool) {
+            out.addProperty(key, bool);
+        } else {
+            out.addProperty(key, value.toString());
         }
     }
 

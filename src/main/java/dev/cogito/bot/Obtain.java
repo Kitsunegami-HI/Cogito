@@ -54,7 +54,7 @@ final class Obtain {
     private static final int DEAD_ENDS_SHOWN = 8;
     private static final long MINE_TIMEOUT_SECONDS = 120;
     private static final Set<Item> JUNK = Bot.itemsPresent("dirt", "gravel", "andesite", "diorite", "granite", "tuff",
-            "netherrack", "rotten_flesh", "leaf_litter", "short_grass", "coarse_dirt", "wheat_seeds");
+            "netherrack", "rotten_flesh", "leaf_litter", "short_grass", "grass", "coarse_dirt", "wheat_seeds");
 
     /** One piece of the tree: something the body can go and do. */
     sealed interface Task permits Mine, Hunt, Craft, Smelt, Take {
@@ -532,18 +532,18 @@ final class Obtain {
             }
             inventory = found.inventory();
             for (Task task : found.tasks()) {
-                switch (task) {
-                    case Mine mine -> {
-                        raw.merge(idOf(mine.item()), mine.count(), Integer::sum);
-                        seconds += mine.count() * 2.5;
-                    }
-                    case Hunt hunt -> {
-                        raw.merge(idOf(hunt.item()), hunt.count(), Integer::sum);
-                        seconds += hunt.count() * 15;
-                    }
-                    case Smelt smelt -> seconds += smelt.count() * 10.5;
-                    case Craft craft -> seconds += 3;
-                    case Take take -> seconds += TAKE_OVERHEAD;
+                if (task instanceof Mine mine) {
+                    raw.merge(idOf(mine.item()), mine.count(), Integer::sum);
+                    seconds += mine.count() * 2.5;
+                } else if (task instanceof Hunt hunt) {
+                    raw.merge(idOf(hunt.item()), hunt.count(), Integer::sum);
+                    seconds += hunt.count() * 15;
+                } else if (task instanceof Smelt smelt) {
+                    seconds += smelt.count() * 10.5;
+                } else if (task instanceof Craft) {
+                    seconds += 3;
+                } else if (task instanceof Take) {
+                    seconds += TAKE_OVERHEAD;
                 }
             }
         }
@@ -694,12 +694,16 @@ final class Obtain {
     }
 
     private static void perform(Task task, Found plan, Map<String, Integer> explored, Set<String> banned, long deadline) {
-        switch (task) {
-            case Mine mine -> mine(mine, plan, explored, banned, deadline);
-            case Hunt hunt -> Skills.hunt(hunt.mobs(), hunt.count(), hunt.item());
-            case Craft craft -> Skills.craft(craft.item(), craft.count());
-            case Smelt smelt -> smelt(smelt);
-            case Take take -> Skills.takeFromChestAt(take.pos(), idOf(take.item()), take.count());
+        if (task instanceof Mine mine) {
+            mine(mine, plan, explored, banned, deadline);
+        } else if (task instanceof Hunt hunt) {
+            Skills.hunt(hunt.mobs(), hunt.count(), hunt.item());
+        } else if (task instanceof Craft craft) {
+            Skills.craft(craft.item(), craft.count());
+        } else if (task instanceof Smelt smelt) {
+            smelt(smelt);
+        } else if (task instanceof Take take) {
+            Skills.takeFromChestAt(take.pos(), idOf(take.item()), take.count());
         }
     }
 
@@ -709,16 +713,19 @@ final class Obtain {
      */
     private static Task pickDoable(List<Task> tasks) {
         for (Task task : tasks) {
-            boolean doable = switch (task) {
-                case Mine mine -> true;
-                case Hunt hunt -> true;
-                case Take take -> true;
-                case Craft craft -> Bot.call(() -> Skills.craftableNow(craft.item()));
-                case Smelt smelt -> Bot.call(() -> {
+            boolean doable;
+            if (task instanceof Mine || task instanceof Hunt || task instanceof Take) {
+                doable = true;
+            } else if (task instanceof Craft craft) {
+                doable = Bot.call(() -> Skills.craftableNow(craft.item()));
+            } else if (task instanceof Smelt smelt) {
+                doable = Bot.call(() -> {
                     Map<Item, Integer> have = carried();
                     return smelt.inputs().stream().anyMatch(input -> have.getOrDefault(input, 0) > 0);
                 }) && Skills.furnaceAvailable();
-            };
+            } else {
+                doable = false;
+            }
             if (doable) {
                 return task;
             }

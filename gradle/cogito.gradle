@@ -34,6 +34,20 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(java_version as int)
 
 repositories {
     mavenCentral()
+    if (project.plugins.hasPlugin('net.neoforged.moddev.legacyforge')) {
+        maven {
+            name = 'SpongePowered'
+            url = 'https://repo.spongepowered.org/repository/maven-public/'
+        }
+        flatDir {
+            dirs new File(repoDir, 'libs')
+        }
+        if (project.hasProperty('testBuiltJar') && !project.hasProperty('releaseTest')) {
+            flatDir {
+                dirs project.file('build/libs')
+            }
+        }
+    }
 }
 
 sourceSets.main {
@@ -53,51 +67,63 @@ def devSettingsDir = new File(repoDir, '../dev-settings').absolutePath
 def releaseTest = project.hasProperty('releaseTest')
 def testBuiltJar = project.hasProperty('testBuiltJar') || releaseTest
 
-neoForge {
-    version = project.neo_version
+def isLegacyForge = project.plugins.hasPlugin('net.neoforged.moddev.legacyforge')
+def isolateSdks = isLegacyForge
+def modDev = isLegacyForge ? project.legacyForge : project.neoForge
 
-    runs {
-        client {
-            client()
-            if (releaseTest) {
-                gameDirectory = project.file('build/release-test/game')
-                systemProperty 'cogito.settingsDir', project.file('build/release-test/settings').absolutePath
-                programArguments.addAll '--quickPlaySingleplayer', 'AI Test A'
-                return
-            }
-            systemProperty 'cogito.envFile', envFile
-            systemProperty 'cogito.settingsDir', devSettingsDir
-            if (testBuiltJar) {
-                programArguments.addAll '--quickPlaySingleplayer', project.findProperty('quickPlay') ?: 'AI Test A'
-            } else {
-                // Dev-only switches: the test run drives menus and takes control over MCP.
-                systemProperty 'cogito.allowMenus', 'true'
-                systemProperty 'cogito.allowExternalTakeover', 'true'
-                systemProperty 'cogito.devOfflineLan', 'true'
-                // -PquickPlay=<world> opens that world straight away.
-                if (project.hasProperty('quickPlay')) {
-                    programArguments.addAll '--quickPlaySingleplayer', project.quickPlay
-                }
-            }
+modDev.version = isLegacyForge ? project.forge_version : project.neo_version
+
+modDev.runs {
+    client {
+        client()
+        if (releaseTest) {
+            gameDirectory = project.file('build/release-test/game')
+            systemProperty 'cogito.settingsDir', project.file('build/release-test/settings').absolutePath
+            programArguments.addAll '--quickPlaySingleplayer', 'AI Test A'
+            return
         }
-        // A second player for testing the multiplayer path: open the first client to LAN on 25565, then run this.
-        client2 {
-            client()
-            gameDirectory = project.file('run2')
-            systemProperty 'cogito.envFile', envFile
-            systemProperty 'cogito.settingsDir', devSettingsDir
+        systemProperty 'cogito.envFile', envFile
+        systemProperty 'cogito.settingsDir', devSettingsDir
+        if (testBuiltJar) {
+            programArguments.addAll '--quickPlaySingleplayer', project.findProperty('quickPlay') ?: 'AI Test A'
+        } else {
+            // Dev-only switches: the test run drives menus and takes control over MCP.
             systemProperty 'cogito.allowMenus', 'true'
             systemProperty 'cogito.allowExternalTakeover', 'true'
-            programArguments.addAll '--username', 'Bot2', '--quickPlayMultiplayer', '127.0.0.1:25565'
-        }
-    }
-
-    if (!testBuiltJar) {
-        mods {
-            "${mod_id}" {
-                sourceSet(sourceSets.main)
+            systemProperty 'cogito.devOfflineLan', 'true'
+            // -PquickPlay=<world> opens that world straight away.
+            if (project.hasProperty('quickPlay')) {
+                programArguments.addAll '--quickPlaySingleplayer', project.quickPlay
             }
         }
+    }
+    // A second player for testing the multiplayer path: open the first client to LAN on 25565, then run this.
+    client2 {
+        client()
+        gameDirectory = project.file('run2')
+        systemProperty 'cogito.envFile', envFile
+        systemProperty 'cogito.settingsDir', devSettingsDir
+        systemProperty 'cogito.allowMenus', 'true'
+        systemProperty 'cogito.allowExternalTakeover', 'true'
+        programArguments.addAll '--username', 'Bot2', '--quickPlayMultiplayer', '127.0.0.1:25565'
+    }
+}
+
+if (!testBuiltJar) {
+    modDev.mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+if (isLegacyForge) {
+    mixin {
+        add sourceSets.main, "${mod_id}.refmap.json"
+        config "${mod_id}.mixins.json"
+    }
+    tasks.named('jar', Jar) {
+        manifest.attributes('MixinConfigs': "${mod_id}.mixins.json")
     }
 }
 
@@ -159,27 +185,40 @@ abstract class AddModuleName implements TransformAction<TransformParameters.None
 def gameLibs = project.game_libs.split(',').collect { it.trim() }.findAll { it }.collect { it.split(':') }
 
 def moduleNamed = Attribute.of('cogito.moduleNamed', Boolean)
-dependencies {
-    attributesSchema { attribute(moduleNamed) }
-    artifactTypes.getByName('jar') { attributes.attribute(moduleNamed, false) }
-    registerTransform(AddModuleName) {
-        from.attribute(moduleNamed, false).attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, 'jar')
-        to.attribute(moduleNamed, true).attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, 'jar')
+if (!isolateSdks) {
+    dependencies {
+        attributesSchema { attribute(moduleNamed) }
+        artifactTypes.getByName('jar') { attributes.attribute(moduleNamed, false) }
+        registerTransform(AddModuleName) {
+            from.attribute(moduleNamed, false).attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, 'jar')
+            to.attribute(moduleNamed, true).attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, 'jar')
+        }
     }
 }
 
 configurations {
-    jarJar.attributes.attribute(moduleNamed, true)
     runtimeClasspath.extendsFrom localRuntime
-    // The SDK is split across several jars and needs Jackson, OkHttp and Kotlin at runtime.
-    jarJar.transitive = true
-    // Annotations only matter at compile time, and this jar names no module, which jar-in-jar refuses.
-    jarJar.exclude group: 'org.jetbrains', module: 'annotations'
-    jarJar.exclude group: 'com.google.code.findbugs', module: 'jsr305'
-    jarJar.exclude group: 'com.google.auto.value', module: 'auto-value-annotations'
-    gameLibs.each { lib ->
-        def rule = lib.length == 1 ? [group: lib[0]] : [group: lib[0], module: lib[1]]
-        jarJar.exclude rule
+    def configureSdkDeps = { cfg ->
+        // The SDK is split across several jars and needs Jackson, OkHttp and Kotlin at runtime.
+        cfg.transitive = true
+        // Annotations only matter at compile time, and this jar names no module, which jar-in-jar refuses.
+        cfg.exclude group: 'org.jetbrains', module: 'annotations'
+        cfg.exclude group: 'com.google.code.findbugs', module: 'jsr305'
+        cfg.exclude group: 'com.google.auto.value', module: 'auto-value-annotations'
+        gameLibs.each { lib ->
+            def rule = lib.length == 1 ? [group: lib[0]] : [group: lib[0], module: lib[1]]
+            cfg.exclude rule
+        }
+    }
+    if (isolateSdks) {
+        sdkBundle {
+            canBeConsumed = false
+            canBeResolved = true
+            configureSdkDeps(it)
+        }
+    } else {
+        jarJar.attributes.attribute(moduleNamed, true)
+        configureSdkDeps(jarJar)
     }
 }
 
@@ -196,8 +235,12 @@ dependencies {
         } else {
             implementation "${module}:${sdkVersion}"
         }
-        jarJar("${module}:[${sdkVersion},)") {
-            version { prefer sdkVersion }
+        if (isolateSdks) {
+            sdkBundle "${module}:${sdkVersion}"
+        } else {
+            jarJar("${module}:[${sdkVersion},)") {
+                version { prefer sdkVersion }
+            }
         }
     }
     // Older loaders keep plain libraries out of a dev run's game unless they are named here (built jars carry them
@@ -214,23 +257,51 @@ dependencies {
             additionalRuntimeClasspath("${lib[0]}:${lib[1]}") { version { strictly lib[2] } }
         }
     }
+    if (isLegacyForge) {
+        annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    }
+
+    def modLocalRuntime = isLegacyForge ? obfuscation.createRemappingConfiguration(configurations.localRuntime) : configurations.localRuntime
+    def modCompileOnlyCfg = isLegacyForge ? 'modCompileOnly' : 'compileOnly'
+
     // A release test finds both jars in its mods folder, as an installed copy does.
     if (testBuiltJar && !releaseTest) {
-        localRuntime files("build/libs/${mod_id}-${version}.jar")
+        if (isLegacyForge) {
+            dependencies.add(modLocalRuntime.name, [group: mod_group_id, name: mod_id, version: version])
+        } else {
+            localRuntime files("build/libs/${mod_id}-${version}.jar")
+        }
     }
 
     // Baritone is optional at runtime and LGPL-licensed, so it stays a separate mod jar.
-    def baritone = new File(repoDir, "libs/${baritone_jar}")
-    compileOnly files(baritone)
-    if (!releaseTest) {
-        localRuntime files(baritone)
+    if (isLegacyForge) {
+        def baritoneMatch = (baritone_jar =~ /^(.+)-(\d[\w.+-]*)\.jar$/)
+        def baritoneDep = baritoneMatch.matches()
+                ? [group: 'cabaletta', name: baritoneMatch[0][1], version: baritoneMatch[0][2]]
+                : [group: 'cabaletta', name: baritone_jar.replaceFirst(/\.jar$/, ''), version: '1.0']
+        dependencies.add(modCompileOnlyCfg, baritoneDep)
+        if (!releaseTest) {
+            dependencies.add(modLocalRuntime.name, baritoneDep)
+        }
+    } else {
+        def baritone = new File(repoDir, "libs/${baritone_jar}")
+        compileOnly files(baritone)
+        if (!releaseTest) {
+            localRuntime files(baritone)
+        }
     }
 }
+
+def templateDir = new File(versionDir, 'src/main/templates').exists()
+        ? new File(versionDir, 'src/main/templates')
+        : new File(repoDir, 'src/main/templates')
 
 var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
     var replaceProperties = [
             minecraft_version_range: minecraft_version_range,
-            neo_version_range      : neo_version_range,
+            neo_version_range      : project.findProperty('neo_version_range') ?: '',
+            forge_version_range    : project.findProperty('forge_version_range') ?: '',
+            loader_version_range   : project.findProperty('loader_version_range') ?: '[1,)',
             mod_id                 : mod_id,
             mod_name               : mod_name,
             mod_license            : mod_license,
@@ -238,14 +309,68 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
     ]
     inputs.properties replaceProperties
     expand replaceProperties
-    from new File(repoDir, 'src/main/templates')
+    from templateDir
     into 'build/generated/sources/modMetadata'
 }
 sourceSets.main.resources.srcDir generateModMetadata
-neoForge.ideSyncTask generateModMetadata
+modDev.ideSyncTask generateModMetadata
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+}
+
+if (isolateSdks) {
+    def providerClasses = [
+            'dev/cogito/llm/AnthropicProvider.class',
+            'dev/cogito/llm/AnthropicProvider$*.class',
+            'dev/cogito/llm/OpenAiProvider.class',
+            'dev/cogito/llm/OpenAiProvider$*.class',
+            'dev/cogito/llm/GeminiProvider.class',
+            'dev/cogito/llm/GeminiProvider$*.class',
+    ]
+    def providerBridgeJar = tasks.register('providerBridgeJar', Jar) {
+        dependsOn tasks.named('classes')
+        archiveBaseName = 'cogito-providers'
+        archiveVersion = ''
+        destinationDirectory = layout.buildDirectory.dir('tmp/cogito-sdk')
+        from(sourceSets.main.output) {
+            include providerClasses
+        }
+    }
+    def sdkIndexDir = layout.buildDirectory.dir('tmp/cogito-sdk-index')
+    def generateSdkIndex = tasks.register('generateSdkIndex') {
+        inputs.files(providerBridgeJar, configurations.sdkBundle)
+        outputs.dir(sdkIndexDir)
+        doLast {
+            def outDir = sdkIndexDir.get().asFile
+            outDir.mkdirs()
+            def files = [providerBridgeJar.get().archiveFile.get().asFile] +
+                    configurations.sdkBundle.files.sort { it.name }
+            def digest = java.security.MessageDigest.getInstance('SHA-256')
+            files.each { f ->
+                digest.update(f.name.getBytes('UTF-8'))
+                f.withInputStream { ins ->
+                    byte[] buf = new byte[8192]
+                    int n
+                    while ((n = ins.read(buf)) != -1) {
+                        digest.update(buf, 0, n)
+                    }
+                }
+            }
+            String hash = digest.digest().encodeHex().toString().substring(0, 16)
+            def lines = ["#hash=${hash}"] + files.collect { it.name }
+            new File(outDir, 'index.txt').setText(lines.join('\n') + '\n', 'UTF-8')
+        }
+    }
+    tasks.named('jar', Jar) {
+        exclude providerClasses
+        dependsOn providerBridgeJar, generateSdkIndex
+        into('META-INF/cogito-sdk') {
+            from(providerBridgeJar)
+            from(configurations.sdkBundle)
+            from(sdkIndexDir)
+        }
+    }
 }
 
 // The few classes other mods may compile against (dev.cogito.api), with their sources, as cogito-api-<version>.jar.

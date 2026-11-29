@@ -1,5 +1,6 @@
 package dev.cogito.agent;
 
+import dev.cogito.compat.FoodInfo;
 import dev.cogito.compat.Mc;
 import dev.cogito.Config;
 import dev.cogito.bot.ApiError;
@@ -15,7 +16,6 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
@@ -27,7 +27,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.NeutralMob;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.monster.Creeper;
@@ -35,7 +34,6 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.food.FoodProperties;
 import dev.cogito.compat.Click;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -639,7 +637,7 @@ public final class Reflexes {
         float bestValue = 0;
         for (int i = 0; i < Inventory.INVENTORY_SIZE; i++) {
             ItemStack stack = inventory.getItem(i);
-            FoodProperties food = stack.get(DataComponents.FOOD);
+            FoodInfo food = Mc.food(stack);
             if (food != null && !NOT_FOR_REFLEX.contains(stack.getItem()) && food.nutrition() + food.saturation() > bestValue) {
                 best = i;
                 bestValue = food.nutrition() + food.saturation();
@@ -698,13 +696,7 @@ public final class Reflexes {
     }
 
     private static double attackBonus(ItemStack stack) {
-        double[] damage = {0};
-        stack.forEachModifier(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
-            if (attribute.is(Attributes.ATTACK_DAMAGE)) {
-                damage[0] += modifier.amount();
-            }
-        });
-        return damage[0];
+        return Mc.attackDamageBonus(stack);
     }
 
     // ---- death ----

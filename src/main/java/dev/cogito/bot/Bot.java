@@ -1,5 +1,7 @@
 package dev.cogito.bot;
 
+import dev.cogito.compat.BrewingCompat;
+import dev.cogito.compat.FoodInfo;
 import dev.cogito.compat.Mc;
 import com.google.gson.JsonObject;
 import dev.cogito.agent.Reflexes;
@@ -9,8 +11,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -184,7 +184,7 @@ public final class Bot {
         }
         for (int place = 7; place >= 1; place--) {
             ItemStack stack = inventory.getItem(place);
-            if (!stack.isDamageableItem() && !stack.has(net.minecraft.core.component.DataComponents.FOOD)
+            if (!stack.isDamageableItem() && !Mc.isFood(stack)
                     && !stack.is(Items.COBBLESTONE) && !stack.is(Items.DIRT) && !stack.is(Items.NETHERRACK) && !stack.is(Items.STONE)) {
                 return place;
             }
@@ -199,12 +199,12 @@ public final class Bot {
 
     /** Client thread. Whether this is food that a furnace makes more of a meal, as raw meat is. */
     public static boolean cooksIntoBetterFood(ItemStack stack) {
-        net.minecraft.world.food.FoodProperties food = stack.get(net.minecraft.core.component.DataComponents.FOOD);
+        FoodInfo food = Mc.food(stack);
         if (food == null) {
             return false;
         }
         Item cooked = RecipeIndex.get().smeltsInto(stack.getItem());
-        net.minecraft.world.food.FoodProperties better = cooked == null ? null : new ItemStack(cooked).get(net.minecraft.core.component.DataComponents.FOOD);
+        FoodInfo better = cooked == null ? null : Mc.food(new ItemStack(cooked));
         return better != null && better.nutrition() > food.nutrition();
     }
 
@@ -233,11 +233,7 @@ public final class Bot {
     }
 
     public static String potionIdOf(ItemStack stack) {
-        PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);
-        if (contents == null || contents.potion().isEmpty()) {
-            return "";
-        }
-        return contents.potion().get().unwrapKey().map(Mc::key).orElse("");
+        return BrewingCompat.potionIdOf(stack);
     }
 
     /** Block ids or #tags to the blocks they name. */

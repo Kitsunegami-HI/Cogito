@@ -39,7 +39,7 @@ import java.util.Map;
 import java.util.Set;
 
 /** Claude, through the Anthropic SDK: adaptive thinking, effort, structured answers and a cached prompt. */
-final class AnthropicProvider implements Provider {
+public final class AnthropicProvider implements Provider {
     private static final Gson GSON = new Gson();
     private static final Map<String, String[]> OPTIONS = new LinkedHashMap<>();
 
@@ -52,7 +52,7 @@ final class AnthropicProvider implements Provider {
     private final AnthropicClient client;
     private final Rejected rejected = new Rejected();
 
-    AnthropicProvider(LlmSettings.Profile profile, String key) {
+    public AnthropicProvider(LlmSettings.Profile profile, String key) {
         AnthropicOkHttpClient.Builder builder = AnthropicOkHttpClient.builder().apiKey(key);
         if (!profile.baseUrl().isEmpty()) {
             builder.baseUrl(profile.baseUrl());
@@ -209,9 +209,10 @@ final class AnthropicProvider implements Provider {
     private static List<ContentBlockParam> blocks(List<Chat.Part> parts) {
         List<ContentBlockParam> out = new ArrayList<>();
         for (Chat.Part part : parts) {
-            switch (part) {
-                case Chat.Text text -> out.add(ContentBlockParam.ofText(TextBlockParam.builder().text(text.text()).build()));
-                case Chat.Image image -> out.add(ContentBlockParam.ofImage(image(image.frame())));
+            if (part instanceof Chat.Text text) {
+                out.add(ContentBlockParam.ofText(TextBlockParam.builder().text(text.text()).build()));
+            } else if (part instanceof Chat.Image image) {
+                out.add(ContentBlockParam.ofImage(image(image.frame())));
             }
         }
         return out;

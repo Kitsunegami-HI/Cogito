@@ -1,5 +1,6 @@
 package dev.cogito.bot;
 
+import dev.cogito.compat.FoodInfo;
 import dev.cogito.compat.Mc;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -17,10 +18,8 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import dev.cogito.compat.Click;
 import dev.cogito.compat.RecipeView;
@@ -528,7 +527,7 @@ final class WindowFns {
             stack -> stack.is(Items.TORCH) ? stack.getCount() : 0);
 
     private static double foodWorth(ItemStack stack) {
-        FoodProperties food = stack.get(DataComponents.FOOD);
+        FoodInfo food = Mc.food(stack);
         return food == null || NOT_REALLY_FOOD.contains(stack.getItem()) ? 0 : food.nutrition() + food.saturation();
     }
 
@@ -626,7 +625,7 @@ final class WindowFns {
         List<Integer> slots = inventorySlots(stack -> !stack.isEmpty() && stack.isStackable() && stack.getCount() < stack.getMaxStackSize());
         for (int a = 0; a < slots.size(); a++) {
             for (int b = a + 1; b < slots.size(); b++) {
-                if (ItemStack.isSameItemSameComponents(menu.slots.get(slots.get(a)).getItem(), menu.slots.get(slots.get(b)).getItem())) {
+                if (Mc.sameItemAndData(menu.slots.get(slots.get(a)).getItem(), menu.slots.get(slots.get(b)).getItem())) {
                     // Toward the hotbar, which comes last: that is where it gets used from.
                     return new int[] {slots.get(a), slots.get(b)};
                 }

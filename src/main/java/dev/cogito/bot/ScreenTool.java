@@ -1,6 +1,7 @@
 package dev.cogito.bot;
 
 import dev.cogito.compat.Input;
+import dev.cogito.compat.Mc;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.Window;
@@ -20,9 +21,7 @@ import net.minecraft.client.gui.screens.worldselection.EditWorldScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
@@ -405,7 +404,7 @@ public final class ScreenTool {
                 // Modded items often explain themselves in their tooltip.
                 if (!BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().equals("minecraft")) {
                     JsonArray tooltip = new JsonArray();
-                    stack.getTooltipLines(Item.TooltipContext.of(Bot.level()), Bot.player(), TooltipFlag.NORMAL)
+                    Mc.tooltipLines(stack, Bot.level(), Bot.player())
                             .forEach(line -> tooltip.add(line.getString()));
                     row.add("tooltip", tooltip);
                 }

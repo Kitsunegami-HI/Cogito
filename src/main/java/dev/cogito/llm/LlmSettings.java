@@ -211,7 +211,7 @@ public final class LlmSettings {
                 return new Key(value, KeySource.ENVIRONMENT, variable);
             }
         }
-        return new Key("", KeySource.NONE, variables.isEmpty() ? null : variables.getFirst());
+        return new Key("", KeySource.NONE, variables.isEmpty() ? null : variables.get(0));
     }
 
     /** The key as it may be shown: its last four characters, or nothing when there is none. */

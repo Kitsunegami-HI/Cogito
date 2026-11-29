@@ -7,8 +7,10 @@ import dev.cogito.compat.Canvas;
 import dev.cogito.compat.Mc;
 import dev.cogito.control.Control;
 import dev.cogito.control.VirtualInput;
+import dev.cogito.link.GameLink;
 import dev.cogito.mcp.McpServer;
 import dev.cogito.memory.WorldFacts;
+import dev.cogito.ui.LinkSettingsScreen;
 import dev.cogito.ui.LlmSettingsScreen;
 import dev.cogito.ui.Overlay;
 import net.minecraft.client.KeyMapping;
@@ -46,8 +48,10 @@ public final class CogitoClient {
         if (!started) {
             started = true;
             Config.load();
+            Control.loadLock();
             McpServer.start();
             AgentLoop.get().start();
+            GameLink.start();
         }
         Minecraft mc = Minecraft.getInstance();
         while (CogitoMod.SETTINGS_KEY != null && CogitoMod.SETTINGS_KEY.consumeClick()) {
@@ -60,6 +64,12 @@ public final class CogitoClient {
         AgentLoop.get().tick();
         Reflexes.tick();
         WorldFacts.tick();
+    }
+
+    /** The game is closing: the linked server hears a goodbye instead of a dropped connection. */
+    public static void onClientStopping() {
+        AgentLoop.onGameExit();
+        GameLink.shutdown();
     }
 
     public static void onRenderFrame() {
@@ -86,6 +96,16 @@ public final class CogitoClient {
             GameEvents.add("guard", "Blocked the model settings screen while the AI was in control");
             return true;
         }
+        // It holds the token, and says who may give this game goals.
+        if (Control.isAi() && newScreen instanceof LinkSettingsScreen) {
+            GameEvents.add("guard", "Blocked the link settings screen while the AI was in control");
+            return true;
+        }
+        // Rebinding the takeover key would leave the person without a way back.
+        if (Control.isAi() && Mc.isKeyBindsScreen(newScreen)) {
+            GameEvents.add("guard", "Blocked the key binds screen while the AI was in control");
+            return true;
+        }
         return false;
     }
 
@@ -93,6 +113,12 @@ public final class CogitoClient {
     public static boolean onChatSent(String rawMessage) {
         String message = rawMessage.trim();
         if (message.equals("!ai") || message.startsWith("!ai ")) {
+            if (Control.isAi()) {
+                // The AI's chat goes through the same sendChat, and this event fires for it too. The person's keys are
+                // dropped while the AI drives, so the line came from the AI, and only the person gives goals this way.
+                GameEvents.add("guard", "Ignored an !ai command sent while the AI was in control: only the person can use it");
+                return true;
+            }
             AgentLoop.get().onPersonCommand(message.substring(3).trim());
             return true;
         }

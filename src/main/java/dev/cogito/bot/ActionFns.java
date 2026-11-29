@@ -186,7 +186,14 @@ final class ActionFns {
             if (message.startsWith("/") && !Config.get().allowCommands) {
                 throw new ApiError("not_allowed", "slash commands are turned off for the AI", "allowCommands in config.json");
             }
+            String trimmed = message.trim();
+            if (trimmed.equals("!ai") || trimmed.startsWith("!ai ")) {
+                throw new ApiError("not_allowed", "!ai is the person's own command; the AI cannot use it to give goals");
+            }
             Bot.run(() -> {
+                // Checked again on the client thread, where the takeover key is handled: a line queued just before the person
+                // took control must not go out after it, where it would also pass for the person's own.
+                Bot.requireControl();
                 if (message.startsWith("/")) {
                     Bot.player().connection.sendCommand(message.substring(1));
                 } else {
@@ -197,7 +204,10 @@ final class ActionFns {
         });
         Api.talk("whisper(player,message)", "send a private message", args -> {
             String command = "msg " + J.str(args, "player") + " " + J.str(args, "message");
-            Bot.run(() -> Bot.player().connection.sendCommand(command));
+            Bot.run(() -> {
+                Bot.requireControl();
+                Bot.player().connection.sendCommand(command);
+            });
             return null;
         });
         Api.act("updateSign(x,y,z,lines)", "right-click a sign and type up to four lines", args -> WindowFns.updateSign(args));

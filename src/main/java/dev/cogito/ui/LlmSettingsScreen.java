@@ -2,6 +2,7 @@ package dev.cogito.ui;
 
 import dev.cogito.compat.ScrollableScreen;
 import dev.cogito.compat.Widgets;
+import dev.cogito.control.Control;
 import dev.cogito.llm.Llm;
 import dev.cogito.llm.LlmSettings;
 import net.minecraft.ChatFormatting;
@@ -144,6 +145,8 @@ public final class LlmSettingsScreen extends ScrollableScreen {
         body.addChild(prices);
 
         body.addChild(Button.builder(Component.translatable("cogito.llm.test"), b -> test()).width(WIDTH).build());
+        body.addChild(Button.builder(Component.translatable("cogito.llm.link"), b -> minecraft.setScreen(new LinkSettingsScreen(this)))
+                .width(WIDTH).build());
         body.addChild(new MultiLineTextWidget(Component.translatable("cogito.llm.where", LlmSettings.DIR.toString())
                 .withStyle(ChatFormatting.GRAY), font).setMaxWidth(WIDTH));
 
@@ -175,6 +178,15 @@ public final class LlmSettingsScreen extends ScrollableScreen {
     @Override
     protected boolean onScroll(double mouseX, double mouseY, double scrollY) {
         return scroller != null && scroller.scrolled(mouseX, mouseY, scrollY);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (Control.isAi()) {
+            // Only the person may change these settings; Control closes this screen on a takeover, and this is the backstop.
+            minecraft.setScreen(null);
+        }
     }
 
     @Override
@@ -341,6 +353,9 @@ public final class LlmSettingsScreen extends ScrollableScreen {
     }
 
     private void save() {
+        if (Control.isAi()) {
+            return; // a click the AI made: only the person may change these settings
+        }
         saveDraft();
         List<LlmSettings.Profile> profiles = new ArrayList<>();
         for (Draft d : drafts) {

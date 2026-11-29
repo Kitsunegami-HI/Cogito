@@ -348,4 +348,21 @@ public final class Mc {
     public static KeyMapping keyMapping(String name, int key) {
         return new KeyMapping(name, InputConstants.Type.KEYSYM, key, "key.categories.misc");
     }
+
+    /** Client thread. A line in the chat window only: never sent to the server, and not heard as chat. */
+    public static void localMessage(net.minecraft.network.chat.Component line) {
+        Minecraft.getInstance().gui.getChat().addMessage(line);
+    }
+
+    /** Runs {@code hook} once as the game is shutting down; 1.21.1 has no client-only stopping event. */
+    public static void onClientStopping(Runnable hook) {
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.GameShuttingDownEvent event) -> hook.run());
+    }
+
+    /** Leaves no entry of the key binds screen waiting for a key, if that screen is open; anything else is untouched. */
+    public static void clearKeyBindSelection(net.minecraft.client.gui.screens.Screen screen) {
+        if (screen instanceof net.minecraft.client.gui.screens.options.controls.KeyBindsScreen keyBinds) {
+            keyBinds.selectedKey = null;
+        }
+    }
 }

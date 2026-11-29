@@ -3,10 +3,13 @@ package dev.cogito.ui;
 import dev.cogito.CogitoMod;
 import dev.cogito.agent.AgentLoop;
 import dev.cogito.control.Control;
+import dev.cogito.link.GameLink;
+import dev.cogito.link.LinkClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import dev.cogito.compat.Canvas;
 import dev.cogito.compat.Input;
+import net.minecraft.network.chat.Component;
 
 import java.util.List;
 import java.util.Set;
@@ -41,6 +44,7 @@ public final class Overlay {
             }
             return;
         }
+        drawLinkTag(graphics, mc);
         if (!Control.isAi()) {
             return;
         }
@@ -67,6 +71,49 @@ public final class Overlay {
         if (screenOpen) {
             drawCursor(graphics, mc);
         }
+    }
+
+    /**
+     * Top right, whoever is in control: a server at the other end can read the state and take screenshots while the
+     * person plays, so the person always sees that the link is there, and when a picture was just taken.
+     */
+    private static void drawLinkTag(Canvas graphics, Minecraft mc) {
+        if (!GameLink.enabled()) {
+            return;
+        }
+        LinkClient.Status status = GameLink.status();
+        String key;
+        int color;
+        switch (status.state()) {
+            case READY -> {
+                key = "cogito.link.tag.ready";
+                color = 0xFF60E060;
+            }
+            case CONNECTING -> {
+                key = "cogito.link.tag.connecting";
+                color = ACCENT;
+            }
+            case WAITING -> {
+                key = "cogito.link.tag.waiting";
+                color = ACCENT;
+            }
+            case STOPPED -> {
+                key = "cogito.link.tag.stopped";
+                color = 0xFFFF6060;
+            }
+            default -> {
+                return;
+            }
+        }
+        String text = Component.translatable(key).getString();
+        if (GameLink.screenshotJustTaken()) {
+            text += Component.translatable("cogito.link.tag.screenshot").getString();
+        }
+        Font font = mc.font;
+        int width = font.width(text) + 8;
+        int x = mc.getWindow().getGuiScaledWidth() - width - 4;
+        graphics.fill(x, 4, x + width, 16, BACKGROUND);
+        graphics.text(font, text, x + 4, 6, color);
     }
 
     /** With a screen open the OS cursor is free, so the AI's cursor is drawn by hand. */

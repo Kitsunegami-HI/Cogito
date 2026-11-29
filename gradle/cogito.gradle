@@ -87,9 +87,11 @@ modDev.runs {
         if (testBuiltJar) {
             programArguments.addAll '--quickPlaySingleplayer', project.findProperty('quickPlay') ?: 'AI Test A'
         } else {
-            // Dev-only switches: the test run drives menus and takes control over MCP.
+            // Dev-only switches: the test run drives menus and takes control over MCP, with nobody to press F8 after a
+            // restart, so it also starts without the person's saved lock.
             systemProperty 'cogito.allowMenus', 'true'
             systemProperty 'cogito.allowExternalTakeover', 'true'
+            systemProperty 'cogito.forgetLockOnStart', 'true'
             systemProperty 'cogito.devOfflineLan', 'true'
             // -PquickPlay=<world> opens that world straight away.
             if (project.hasProperty('quickPlay')) {
@@ -105,6 +107,7 @@ modDev.runs {
         systemProperty 'cogito.settingsDir', devSettingsDir
         systemProperty 'cogito.allowMenus', 'true'
         systemProperty 'cogito.allowExternalTakeover', 'true'
+        systemProperty 'cogito.forgetLockOnStart', 'true'
         programArguments.addAll '--username', 'Bot2', '--quickPlayMultiplayer', '127.0.0.1:25565'
     }
 }

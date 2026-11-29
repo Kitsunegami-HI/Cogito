@@ -46,6 +46,7 @@ public final class CogitoMod {
         forgeBus.addListener(this::onChatSent);
         forgeBus.addListener(this::onChatReceived);
         forgeBus.addListener(this::onServerStarted);
+        dev.cogito.compat.Mc.onClientStopping(CogitoClient::onClientStopping);
     }
 
     private void onServerStarted(ServerStartedEvent event) {

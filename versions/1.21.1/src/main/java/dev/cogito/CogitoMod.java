@@ -39,6 +39,7 @@ public final class CogitoMod {
         NeoForge.EVENT_BUS.addListener(this::onChatSent);
         NeoForge.EVENT_BUS.addListener(this::onChatReceived);
         NeoForge.EVENT_BUS.addListener(this::onServerStarted);
+        dev.cogito.compat.Mc.onClientStopping(CogitoClient::onClientStopping);
     }
 
     private void onServerStarted(ServerStartedEvent event) {

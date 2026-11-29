@@ -14,13 +14,13 @@ import dev.cogito.agent.GameEvents;
 import dev.cogito.api.AgentEvents;
 import dev.cogito.bot.Bot;
 import dev.cogito.bot.J;
+import dev.cogito.compat.Mc;
 import dev.cogito.memory.MemoryStore;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import net.neoforged.fml.ModList;
 
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
@@ -510,7 +510,7 @@ public final class GameLink {
                     int room = Math.max(0, max - mc.font.width(label) - mc.font.width("…"));
                     shown = mc.font.plainSubstrByWidth(shown, room) + "…";
                 }
-                mc.gui.getChat().addClientSystemMessage(label.copy()
+                Mc.localMessage(label.copy()
                         .append(Component.literal(shown).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC)));
             });
         }
@@ -527,12 +527,10 @@ public final class GameLink {
     };
 
     private static String modVersion() {
-        return ModList.get().getModContainerById(CogitoMod.MOD_ID)
-                .map(mod -> mod.getModInfo().getVersion().toString()).orElse("unknown");
+        return Mc.modVersion(CogitoMod.MOD_ID);
     }
 
     private static String minecraftVersion() {
-        return ModList.get().getModContainerById("minecraft")
-                .map(mod -> mod.getModInfo().getVersion().toString()).orElse("unknown");
+        return Mc.modVersion("minecraft");
     }
 }

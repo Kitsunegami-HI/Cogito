@@ -639,7 +639,7 @@ public final class LinkClient {
         void discard() {
             workers.shutdownNow();
             timers.shutdownNow();
-            http.shutdownNow();
+            closeHttp(http);
         }
 
         /** The upgrade went through, but to the wrong kind of server: close with 4002 and give it a moment to answer. */
@@ -721,7 +721,7 @@ public final class LinkClient {
             if (current != null) {
                 current.abort();
             }
-            http.shutdownNow();
+            closeHttp(http);
         }
 
         /**
@@ -1670,6 +1670,24 @@ public final class LinkClient {
     }
 
     // ---- framing ----
+
+    /**
+     * Stops an HTTP client's connections and threads. HttpClient.shutdownNow arrived in Java 21; the game may run on 17
+     * (Minecraft 1.20.1), where it is called only if present and the client's executor, which is this class's own,
+     * is shut down either way. Each connection has its own client and executor, so nothing else is affected.
+     */
+    static void closeHttp(HttpClient http) {
+        try {
+            HttpClient.class.getMethod("shutdownNow").invoke(http);
+        } catch (ReflectiveOperationException e) {
+            // Java 17: no such method; the executor below and the socket's abort do the rest.
+        }
+        http.executor().ifPresent(executor -> {
+            if (executor instanceof java.util.concurrent.ExecutorService service) {
+                service.shutdownNow();
+            }
+        });
+    }
 
     static String notification(String method, JsonObject params) {
         JsonObject out = new JsonObject();

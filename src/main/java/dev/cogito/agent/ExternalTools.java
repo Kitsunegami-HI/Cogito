@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import dev.cogito.CogitoMod;
+import dev.cogito.compat.Mc;
 import dev.cogito.Config;
 import dev.cogito.bot.Api;
 import dev.cogito.api.AiTools;
@@ -622,7 +623,7 @@ public final class ExternalTools {
             out.add("player", JsonNull.INSTANCE);
         } else {
             out.add("player", J.obj("name", player.getName().getString(), "pos", J.nums(player.getX(), player.getY(), player.getZ()),
-                    "dimension", player.level().dimension().identifier().toString(),
+                    "dimension", Mc.dimension(player.level()),
                     "health", Math.round(player.getHealth() * 10) / 10.0, "max_health", Math.round(player.getMaxHealth() * 10) / 10.0,
                     "food", player.getFoodData().getFoodLevel(),
                     "held", BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).toString()));

@@ -1,5 +1,6 @@
 package dev.cogito.agent;
 
+import dev.cogito.compat.Mc;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.cogito.CogitoMod;
@@ -163,7 +164,7 @@ public final class GameEvents {
         boolean dead = mc.screen instanceof DeathScreen;
         if (dead && !wasDead) {
             BlockPos at = player.blockPosition();
-            String dimension = player.level().dimension().identifier().toString();
+            String dimension = Mc.dimension(player.level());
             DamageSource source = player.getLastDamageSource();
             String kind = causeKind(source);
             // Built from ids the game defines, so it can be trusted. The game's own message gets a row of its own: it can carry

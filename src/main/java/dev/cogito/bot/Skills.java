@@ -1,5 +1,7 @@
 package dev.cogito.bot;
 
+import dev.cogito.compat.FoodInfo;
+import dev.cogito.compat.Mc;
 import com.google.gson.JsonArray;
 import dev.cogito.memory.MemoryStore;
 import com.google.gson.JsonElement;
@@ -11,7 +13,6 @@ import net.minecraft.client.gui.screens.inventory.AbstractFurnaceScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
@@ -20,16 +21,13 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.inventory.AbstractFurnaceMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -232,7 +230,7 @@ final class Skills {
                     if (!level.hasChunk(x >> 4, z >> 4)) {
                         continue;
                     }
-                    for (int y = Math.max(level.getMinY(), center.getY() - height); y <= Math.min(level.getMaxY(), center.getY() + height); y++) {
+                    for (int y = Math.max(Mc.minY(level), center.getY() - height); y <= Math.min(Mc.maxY(level), center.getY() + height); y++) {
                         cursor.set(x, y, z);
                         if (wanted.test(level.getBlockState(cursor)) && !leaveOut.test(cursor)) {
                             double distance = cursor.distSqr(center);
@@ -679,7 +677,7 @@ final class Skills {
             int total = 0;
             for (int i = 0; i < 36; i++) {
                 ItemStack stack = inventory.getItem(i);
-                FoodProperties food = stack.get(DataComponents.FOOD);
+                FoodInfo food = Mc.food(stack);
                 if (food != null) {
                     total += food.nutrition() * stack.getCount();
                 }
@@ -698,9 +696,9 @@ final class Skills {
         List<FoodChoice> out = new ArrayList<>();
         for (Map.Entry<Item, Integer> entry : have.entrySet()) {
             Item result = recipes.smeltsInto(entry.getKey());
-            FoodProperties cooked = result == null ? null : new ItemStack(result).get(DataComponents.FOOD);
+            FoodInfo cooked = result == null ? null : Mc.food(new ItemStack(result));
             if (cooked != null) {
-                FoodProperties before = new ItemStack(entry.getKey()).get(DataComponents.FOOD);
+                FoodInfo before = Mc.food(new ItemStack(entry.getKey()));
                 int gain = cooked.nutrition() - (before == null ? 0 : before.nutrition());
                 if (gain > 0) {
                     out.add(new FoodChoice(result, entry.getKey(), true, entry.getValue(), 1, cooked.nutrition(), cooked.saturation(), gain, false, Map.of(entry.getKey(), 1)));
@@ -708,7 +706,7 @@ final class Skills {
             }
         }
         for (Item item : BuiltInRegistries.ITEM) {
-            FoodProperties food = new ItemStack(item).get(DataComponents.FOOD);
+            FoodInfo food = Mc.food(new ItemStack(item));
             if (food == null) {
                 continue;
             }
@@ -730,7 +728,7 @@ final class Skills {
                 boolean valuable = false;
                 for (Map.Entry<Item, Integer> use : uses.entrySet()) {
                     rounds = Math.min(rounds, have.getOrDefault(use.getKey(), 0) / use.getValue());
-                    FoodProperties inside = new ItemStack(use.getKey()).get(DataComponents.FOOD);
+                    FoodInfo inside = Mc.food(new ItemStack(use.getKey()));
                     eaten += inside == null ? 0 : inside.nutrition() * use.getValue();
                     valuable |= VALUABLE.contains(use.getKey());
                 }
@@ -750,7 +748,7 @@ final class Skills {
         JsonArray carried = new JsonArray();
         Obtain.carried().forEach((item, count) -> {
             ItemStack stack = new ItemStack(item);
-            FoodProperties food = stack.get(DataComponents.FOOD);
+            FoodInfo food = Mc.food(stack);
             if (food != null) {
                 JsonObject row = J.obj("item", idOf(item), "count", count, "nutrition", food.nutrition(), "saturation", Math.round(food.saturation() * 10) / 10.0);
                 if (Bot.cooksIntoBetterFood(stack)) {
@@ -1173,7 +1171,6 @@ final class Skills {
         record Choice(String id, int burn, int have) {}
         int ticksNeeded = count * 200;
         Choice choice = Bot.call(() -> {
-            var fuels = Bot.level().fuelValues();
             Inventory inventory = Bot.player().getInventory();
             Item chosen = fuelChoice == null ? null : Bot.item(fuelChoice);
             Item best = null;
@@ -1181,7 +1178,7 @@ final class Skills {
             int total = 0;
             for (int i = 0; i < 36; i++) {
                 ItemStack stack = inventory.getItem(i);
-                int burn = fuels.burnDuration(stack);
+                int burn = Mc.burnTicks(stack);
                 boolean allowed = burn > 0 && stack.getItem() != input && !stack.isDamageableItem()
                         && (chosen != null ? stack.getItem() == chosen
                         : stack.is(ItemTags.COALS) || stack.is(ItemTags.LOGS_THAT_BURN) || stack.is(ItemTags.PLANKS) || stack.is(Items.STICK));
@@ -1200,7 +1197,7 @@ final class Skills {
             return best == null ? null : new Choice(idOf(best), bestBurn, total);
         });
         ItemStack inSlot = furnaceSlot(AbstractFurnaceMenu.FUEL_SLOT);
-        int burnsAlready = Bot.call(() -> Bot.level().fuelValues().burnDuration(inSlot) * inSlot.getCount());
+        int burnsAlready = Bot.call(() -> Mc.burnTicks(inSlot) * inSlot.getCount());
         if (burnsAlready >= ticksNeeded) {
             return;
         }
@@ -1221,7 +1218,7 @@ final class Skills {
     // ---- fighting and food ----
 
     private static EntityType<?> entityType(String raw) {
-        return BuiltInRegistries.ENTITY_TYPE.getOptional(Bot.id(raw))
+        return BuiltInRegistries.ENTITY_TYPE.getOptional(Mc.id(raw))
                 .orElseThrow(() -> new ApiError("bad_argument", "no entity type named '" + raw + "'"));
     }
 
@@ -1360,7 +1357,7 @@ final class Skills {
     private static void equipBestWeapon() {
         String best = Bot.call(() -> {
             Inventory inventory = Bot.player().getInventory();
-            double top = attackDamage(inventory.getItem(inventory.getSelectedSlot()));
+            double top = attackDamage(inventory.getItem(Mc.selectedSlot(inventory)));
             String found = null;
             for (int i = 0; i < 36; i++) {
                 double damage = attackDamage(inventory.getItem(i));
@@ -1377,13 +1374,7 @@ final class Skills {
     }
 
     static double attackDamage(ItemStack stack) {
-        double[] total = {0};
-        stack.forEachModifier(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
-            if (attribute.is(Attributes.ATTACK_DAMAGE)) {
-                total[0] += modifier.amount();
-            }
-        });
-        return total[0];
+        return Mc.attackDamageBonus(stack);
     }
 
     private static int foodCarried() {
@@ -1392,7 +1383,7 @@ final class Skills {
             int total = 0;
             for (int i = 0; i < 36; i++) {
                 ItemStack stack = inventory.getItem(i);
-                if (stack.has(DataComponents.FOOD) && !stack.is(Items.ROTTEN_FLESH) && !stack.is(Items.SPIDER_EYE)) {
+                if (Mc.isFood(stack) && !stack.is(Items.ROTTEN_FLESH) && !stack.is(Items.SPIDER_EYE)) {
                     total += stack.getCount();
                 }
             }
@@ -1569,7 +1560,7 @@ final class Skills {
         if (!awake) {
             call("wake", new JsonObject());
         }
-        return J.obj("slept_through", awake, "time", Bot.call(() -> Bot.level().getOverworldClockTime() % 24000));
+        return J.obj("slept_through", awake, "time", Bot.call(() -> Mc.dayTime(Bot.level()) % 24000));
     }
 
     // ---- chests ----
@@ -1641,7 +1632,7 @@ final class Skills {
         if (place == null) {
             throw new ApiError("not_found", "no place named " + name + " is remembered in this world", "memory op worlds lists the places; op place remembers one");
         }
-        String here = Bot.call(() -> Bot.level().dimension().identifier().toString());
+        String here = Bot.call(() -> Mc.dimension(Bot.level()));
         if (!J.str(place, "dimension", here).equals(here)) {
             throw new ApiError("wrong_dimension", name + " is in " + J.str(place, "dimension", "") + ", and you are in " + here, "find the way there first");
         }
@@ -1665,13 +1656,7 @@ final class Skills {
     // ---- armor ----
 
     private static double armorValue(ItemStack stack, EquipmentSlot slot) {
-        double[] total = {0};
-        stack.forEachModifier(slot, (attribute, modifier) -> {
-            if (attribute.is(Attributes.ARMOR)) {
-                total[0] += modifier.amount();
-            }
-        });
-        return total[0];
+        return Mc.armorBonus(stack, slot);
     }
 
     private static JsonElement equipBestArmor() {
@@ -1684,8 +1669,8 @@ final class Skills {
                 String found = null;
                 for (int i = 0; i < 36; i++) {
                     ItemStack stack = inventory.getItem(i);
-                    Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
-                    if (equippable != null && equippable.slot() == entry.getValue() && armorValue(stack, entry.getValue()) > top) {
+                    EquipmentSlot slot = Mc.equipSlot(stack);
+                    if (slot == entry.getValue() && armorValue(stack, entry.getValue()) > top) {
                         top = armorValue(stack, entry.getValue());
                         found = Bot.itemId(stack);
                     }

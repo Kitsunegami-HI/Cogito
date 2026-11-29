@@ -1,5 +1,7 @@
 package dev.cogito.ui;
 
+import dev.cogito.compat.ScrollableScreen;
+import dev.cogito.compat.Widgets;
 import dev.cogito.control.Control;
 import dev.cogito.link.GameLink;
 import dev.cogito.link.LinkClient;
@@ -10,16 +12,11 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.MultiLineTextWidget;
-import net.minecraft.client.gui.components.ScrollableLayout;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
-import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
-import net.minecraft.util.FormattedCharSequence;
-import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 
@@ -27,16 +24,16 @@ import java.io.IOException;
  * Where the link goes, with which token, and what the server may do (docs/link-protocol.md). For the person only: the
  * AI cannot open it, as it cannot open the model settings, because whoever has the token can give this game goals.
  */
-public final class LinkSettingsScreen extends Screen {
+public final class LinkSettingsScreen extends ScrollableScreen {
     private static final int WIDTH = 368;
     private static final int LABEL = 110;
     private static final int FIELD = WIDTH - LABEL - 4;
     private static final int GAP = 4;
 
-    private final @Nullable Screen parent;
+    private final Screen parent;
     private final LinkSettings.Settings saved;
     private HeaderAndFooterLayout layout;
-    private ScrollableLayout scroller;
+    private Widgets.Scroller scroller;
     private CycleButton<Boolean> enabled;
     private CycleButton<Boolean> goals;
     private CycleButton<Boolean> shareChat;
@@ -48,9 +45,9 @@ public final class LinkSettingsScreen extends Screen {
     private MultiLineTextWidget tokenState;
     private MultiLineTextWidget statusText;
     private boolean clearToken;
-    private @Nullable Component notice;
+    private Component notice;
 
-    public LinkSettingsScreen(@Nullable Screen parent) {
+    public LinkSettingsScreen(Screen parent) {
         super(Component.translatable("cogito.link.title"));
         this.parent = parent;
         this.saved = LinkSettings.get();
@@ -59,10 +56,10 @@ public final class LinkSettingsScreen extends Screen {
     @Override
     protected void init() {
         layout = new HeaderAndFooterLayout(this, 28, 52);
-        layout.addTitleHeader(title, font);
+        Widgets.addTitleHeader(layout, title, font);
 
-        LinearLayout body = LinearLayout.vertical().spacing(GAP);
-        body.defaultCellSetting().alignHorizontallyLeft();
+        Widgets.Box body = Widgets.vertical(GAP);
+        body.alignLeft();
         body.addChild(new MultiLineTextWidget(Component.translatable("cogito.link.intro").withStyle(ChatFormatting.GRAY), font)
                 .setMaxWidth(WIDTH));
         enabled = body.addChild(CycleButton.onOffBuilder(saved.enabled())
@@ -74,12 +71,12 @@ public final class LinkSettingsScreen extends Screen {
         url.setHint(Component.literal("wss://agent.example.com/cogito").withStyle(ChatFormatting.DARK_GRAY));
         token = field(body, "cogito.link.token", 512, "cogito.link.token.tip");
         // What is typed shows as stars; the saved token is never put back into the box.
-        token.addFormatter((text, offset) -> FormattedCharSequence.forward("*".repeat(text.length()), Style.EMPTY));
+        Widgets.mask(token);
         token.setResponder(s -> {
             clearToken = false;
             refreshTokenState();
         });
-        LinearLayout tokenRow = LinearLayout.horizontal().spacing(GAP);
+        Widgets.Box tokenRow = Widgets.horizontal(GAP);
         tokenState = tokenRow.addChild(new MultiLineTextWidget(Component.empty(), font).setMaxWidth(WIDTH - 90 - GAP));
         tokenRow.addChild(Button.builder(Component.translatable("cogito.link.clear_token"), b -> {
             token.setValue("");
@@ -98,12 +95,12 @@ public final class LinkSettingsScreen extends Screen {
         body.addChild(new MultiLineTextWidget(Component.translatable("cogito.link.where", LlmSettings.DIR.toString())
                 .withStyle(ChatFormatting.GRAY), font).setMaxWidth(WIDTH));
 
-        scroller = new ScrollableLayout(minecraft, body, layout.getContentHeight());
-        layout.addToContents(scroller);
+        scroller = new Widgets.Scroller(minecraft, body, Widgets.contentHeight(layout));
+        Widgets.addToContents(layout, scroller);
 
-        LinearLayout footer = LinearLayout.vertical().spacing(GAP);
+        Widgets.Box footer = Widgets.vertical(GAP);
         statusText = footer.addChild(new MultiLineTextWidget(Component.empty(), font).setMaxWidth(WIDTH).setMaxRows(2));
-        LinearLayout buttons = LinearLayout.horizontal().spacing(8);
+        Widgets.Box buttons = Widgets.horizontal(8);
         buttons.addChild(Button.builder(Component.translatable("cogito.link.save"), b -> save()).width(150).build());
         buttons.addChild(Button.builder(Component.translatable("gui.done"), b -> onClose()).width(150).build());
         footer.addChild(buttons);
@@ -120,9 +117,13 @@ public final class LinkSettingsScreen extends Screen {
         if (layout == null) {
             return;
         }
-        scroller.arrangeElements();
-        scroller.setMaxHeight(layout.getContentHeight());
+        scroller.fit(Widgets.contentHeight(layout));
         layout.arrangeElements();
+    }
+
+    @Override
+    protected boolean onScroll(double mouseX, double mouseY, double scrollY) {
+        return scroller != null && scroller.scrolled(mouseX, mouseY, scrollY);
     }
 
     @Override
@@ -141,10 +142,10 @@ public final class LinkSettingsScreen extends Screen {
         minecraft.setScreen(parent);
     }
 
-    private EditBox field(LinearLayout body, String label, int maxLength, String tip) {
-        LinearLayout row = LinearLayout.horizontal().spacing(GAP);
+    private EditBox field(Widgets.Box body, String label, int maxLength, String tip) {
+        Widgets.Box row = Widgets.horizontal(GAP);
         row.addChild(new StringWidget(LABEL, 20, Component.translatable(label), font));
-        EditBox box = new EditBox(font, FIELD, 20, Component.translatable(label));
+        EditBox box = Widgets.editBox(font, FIELD, 20, Component.translatable(label));
         box.setMaxLength(maxLength);
         box.setTooltip(Tooltip.create(Component.translatable(tip)));
         row.addChild(box);
@@ -152,7 +153,7 @@ public final class LinkSettingsScreen extends Screen {
         return box;
     }
 
-    private CycleButton<Boolean> toggle(LinearLayout body, boolean value, String label) {
+    private CycleButton<Boolean> toggle(Widgets.Box body, boolean value, String label) {
         CycleButton<Boolean> button = body.addChild(CycleButton.onOffBuilder(value)
                 .create(0, 0, WIDTH, 20, Component.translatable(label)));
         button.setTooltip(Tooltip.create(Component.translatable(label + ".tip")));

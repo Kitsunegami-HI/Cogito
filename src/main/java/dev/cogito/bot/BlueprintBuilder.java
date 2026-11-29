@@ -1,5 +1,6 @@
 package dev.cogito.bot;
 
+import dev.cogito.compat.Mc;
 import dev.cogito.mixin.BlockItemAccessor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -202,7 +203,7 @@ final class BlueprintBuilder {
     private Step stepFromHere(List<Cell> left, boolean exact) {
         LocalPlayer player = Bot.player();
         Vec3 eye = player.getEyePosition();
-        double reach = player.blockInteractionRange() + 1;
+        double reach = Mc.blockReach(player) + 1;
         for (Cell cell : left) {
             if (eye.distanceTo(Vec3.atCenterOf(cell.pos())) > reach) {
                 break;
@@ -412,7 +413,7 @@ final class BlueprintBuilder {
             return null;
         }
         ItemStack stack = new ItemStack(item);
-        double reach = player.blockInteractionRange() - REACH_MARGIN;
+        double reach = Mc.blockReach(player) - REACH_MARGIN;
         float yawBefore = player.getYRot();
         float pitchBefore = player.getXRot();
         try {

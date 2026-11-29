@@ -1,14 +1,12 @@
 package dev.cogito.bot;
 
+import dev.cogito.compat.Mc;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.cogito.CogitoMod;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.PackType;
-import net.minecraft.server.packs.resources.IoSupplier;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.BlockItem;
@@ -19,7 +17,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.common.Tags;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -120,7 +117,7 @@ final class Sources {
         drops(Items.AMETHYST_SHARD, Blocks.AMETHYST_CLUSTER);
         drops(Items.DIRT, Blocks.DIRT, Blocks.GRASS_BLOCK, Blocks.COARSE_DIRT);
         drops(Items.FLINT, Blocks.GRAVEL);
-        drops(Items.WHEAT_SEEDS, Blocks.SHORT_GRASS, Blocks.TALL_GRASS);
+        drops(Items.WHEAT_SEEDS, Mc.shortGrassBlock(), Blocks.TALL_GRASS);
         drops(Items.APPLE, Blocks.OAK_LEAVES, Blocks.DARK_OAK_LEAVES);
         drops(Items.WHEAT, Blocks.WHEAT);
         CHANCE.put(Items.FLINT, 0.1);
@@ -175,7 +172,7 @@ final class Sources {
         if (item instanceof BlockItem blockItem) {
             Block block = blockItem.getBlock();
             BlockState state = block.defaultBlockState();
-            if (!state.is(Tags.Blocks.ORES) && !state.isAir() && state.getFluidState().isEmpty() && block.defaultDestroyTime() >= 0
+            if (!Mc.isOre(state) && !state.isAir() && state.getFluidState().isEmpty() && block.defaultDestroyTime() >= 0
                     && DROPS_ITSELF.computeIfAbsent(block, Sources::readDropsItself)) {
                 return List.of(block);
             }
@@ -185,28 +182,28 @@ final class Sources {
 
     /** True if plain mining gives this block's item. Glass, for one, needs silk touch, and breaks into nothing without it. */
     private static boolean readDropsItself(Block block) {
-        Identifier id = BuiltInRegistries.BLOCK.getKey(block);
-        if (!id.getNamespace().equals(Identifier.DEFAULT_NAMESPACE)) {
+        var id = BuiltInRegistries.BLOCK.getKey(block);
+        if (!id.getNamespace().equals(Mc.DEFAULT_NAMESPACE)) {
             return true;
         }
-        Identifier table = Identifier.withDefaultNamespace("loot_table/blocks/" + id.getPath() + ".json");
-        IoSupplier<InputStream> resource = Bot.mc().getVanillaPackResources().getResource(PackType.SERVER_DATA, table);
-        if (resource == null) {
-            return false;
-        }
         String self = BuiltInRegistries.ITEM.getKey(block.asItem()).toString();
-        try (Reader reader = new InputStreamReader(resource.get(), StandardCharsets.UTF_8)) {
-            JsonObject loot = JsonParser.parseReader(reader).getAsJsonObject();
-            if (!loot.has("pools")) {
+        try (InputStream stream = Mc.vanillaBlockLootTable(id.getPath())) {
+            if (stream == null) {
                 return false;
             }
-            for (JsonElement pool : loot.getAsJsonArray("pools")) {
-                JsonObject poolObject = pool.getAsJsonObject();
-                if (!needsSpecialTool(poolObject) && poolObject.has("entries") && anyEntryGives(poolObject.getAsJsonArray("entries"), self)) {
-                    return true;
+            try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+                JsonObject loot = JsonParser.parseReader(reader).getAsJsonObject();
+                if (!loot.has("pools")) {
+                    return false;
                 }
+                for (JsonElement pool : loot.getAsJsonArray("pools")) {
+                    JsonObject poolObject = pool.getAsJsonObject();
+                    if (!needsSpecialTool(poolObject) && poolObject.has("entries") && anyEntryGives(poolObject.getAsJsonArray("entries"), self)) {
+                        return true;
+                    }
+                }
+                return false;
             }
-            return false;
         } catch (IOException | RuntimeException e) {
             CogitoMod.LOG.debug("Could not read the loot table of {}: {}", id, e.toString());
             return true;
@@ -256,10 +253,10 @@ final class Sources {
         BlockState state = block.defaultBlockState();
         return state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES) || state.is(BlockTags.BASE_STONE_OVERWORLD)
                 || state.is(BlockTags.BASE_STONE_NETHER) || state.is(BlockTags.DIRT) || state.is(BlockTags.SAND)
-                || state.is(Tags.Blocks.ORES) || state.is(BlockTags.SMALL_FLOWERS) || block == Blocks.GRAVEL || block == Blocks.CLAY
+                || Mc.isOre(state) || state.is(BlockTags.SMALL_FLOWERS) || block == Blocks.GRAVEL || block == Blocks.CLAY
                 || block == Blocks.COBBLESTONE || block == Blocks.COBBLED_DEEPSLATE || block == Blocks.SUGAR_CANE
                 || block == Blocks.CACTUS || block == Blocks.BAMBOO || block == Blocks.PUMPKIN || block == Blocks.MELON
-                || block == Blocks.KELP || block == Blocks.VINE || block == Blocks.LILY_PAD || block == Blocks.SHORT_GRASS
+                || block == Blocks.KELP || block == Blocks.VINE || block == Blocks.LILY_PAD || block == Mc.shortGrassBlock()
                 || block == Blocks.TALL_GRASS || block == Blocks.SNOW || block == Blocks.SNOW_BLOCK || block == Blocks.ICE
                 || block == Blocks.AMETHYST_CLUSTER || block == Blocks.GLOWSTONE || block == Blocks.SOUL_SAND
                 || block == Blocks.OBSIDIAN || block == Blocks.BROWN_MUSHROOM || block == Blocks.RED_MUSHROOM;
@@ -375,16 +372,16 @@ final class Sources {
         List<String> plain = new ArrayList<>();
         Set<Block> out = new LinkedHashSet<>();
         for (String name : names) {
-            String id = name.startsWith("#") ? name : Bot.id(name).toString();
-            if (!id.startsWith("#") && net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(Bot.id(id)).map(DROPS::containsKey).orElse(false)
-                    && net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(Bot.id(id)).isEmpty()) {
+            String id = name.startsWith("#") ? name : Mc.id(name).toString();
+            if (!id.startsWith("#") && net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(Mc.id(id)).map(DROPS::containsKey).orElse(false)
+                    && net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(Mc.id(id)).isEmpty()) {
                 out.addAll(DROPS.get(Bot.item(id)));
                 continue;
             }
             plain.add(id);
             if (id.endsWith("_ore") && !id.contains("deepslate_") && !id.contains("nether_")) {
                 String deepslate = id.replace(":", ":deepslate_");
-                if (net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(Bot.id(deepslate)).isPresent()) {
+                if (net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(Mc.id(deepslate)).isPresent()) {
                     plain.add(deepslate);
                 }
             }

@@ -39,7 +39,7 @@ import java.util.regex.Pattern;
  * Gemini through Google's Gen AI SDK. The model's own turns go back exactly as they came, because their function
  * calls carry thought signatures that Gemini checks.
  */
-final class GeminiProvider implements Provider {
+public final class GeminiProvider implements Provider {
     private static final Gson GSON = new Gson();
     private static final Map<String, String[]> OPTIONS = new LinkedHashMap<>();
     private static final Pattern GENERATION = Pattern.compile("gemini-(\\d+)");
@@ -53,7 +53,7 @@ final class GeminiProvider implements Provider {
     private final Client client;
     private final Rejected rejected = new Rejected();
 
-    GeminiProvider(LlmSettings.Profile profile, String key) {
+    public GeminiProvider(LlmSettings.Profile profile, String key) {
         HttpOptions.Builder http = HttpOptions.builder().timeout(600_000);
         if (!profile.baseUrl().isEmpty()) {
             http.baseUrl(profile.baseUrl());
@@ -175,7 +175,7 @@ final class GeminiProvider implements Provider {
                 String why = response.promptFeedback().map(String::valueOf).orElse("no answer");
                 return new Chat.Reply("", "", List.of(), Chat.Stop.REFUSAL, why, usage);
             }
-            Candidate candidate = candidates.getFirst();
+            Candidate candidate = candidates.get(0);
             Content content = candidate.content().orElse(null);
             List<Part> parts = content == null ? List.of() : content.parts().orElse(List.of());
             if (!parts.isEmpty()) {
@@ -253,9 +253,10 @@ final class GeminiProvider implements Provider {
     private static List<Part> parts(List<Chat.Part> parts) {
         List<Part> out = new ArrayList<>();
         for (Chat.Part part : parts) {
-            switch (part) {
-                case Chat.Text text -> out.add(Part.fromText(text.text()));
-                case Chat.Image image -> out.add(Part.fromBytes(image.frame().png(), "image/png"));
+            if (part instanceof Chat.Text text) {
+                out.add(Part.fromText(text.text()));
+            } else if (part instanceof Chat.Image image) {
+                out.add(Part.fromBytes(image.frame().png(), "image/png"));
             }
         }
         return out;

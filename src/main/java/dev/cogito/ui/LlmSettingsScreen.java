@@ -1,5 +1,7 @@
 package dev.cogito.ui;
 
+import dev.cogito.compat.ScrollableScreen;
+import dev.cogito.compat.Widgets;
 import dev.cogito.control.Control;
 import dev.cogito.llm.Llm;
 import dev.cogito.llm.LlmSettings;
@@ -9,16 +11,11 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.MultiLineTextWidget;
-import net.minecraft.client.gui.components.ScrollableLayout;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
-import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
-import net.minecraft.util.FormattedCharSequence;
-import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -29,7 +26,7 @@ import java.util.List;
  * provider's address, key and prices. Keys typed here show as stars, are never shown again (only their last four
  * characters), and go to {@link LlmSettings}, outside the game folder. Nothing is saved until Save.
  */
-public final class LlmSettingsScreen extends Screen {
+public final class LlmSettingsScreen extends ScrollableScreen {
     private static final int WIDTH = 368;
     private static final int LABEL = 100;
     private static final int FIELD = WIDTH - LABEL - 4;
@@ -37,8 +34,8 @@ public final class LlmSettingsScreen extends Screen {
 
     private static volatile String pending;
 
-    private final @Nullable Screen parent;
-    private final @Nullable String notice;
+    private final Screen parent;
+    private final String notice;
     private final List<Draft> drafts = new ArrayList<>();
     private final RoleDraft planner;
     private final RoleDraft executor;
@@ -46,7 +43,7 @@ public final class LlmSettingsScreen extends Screen {
     private Component status = Component.empty();
 
     private HeaderAndFooterLayout layout;
-    private ScrollableLayout scroller;
+    private Widgets.Scroller scroller;
     private MultiLineTextWidget statusText;
     private MultiLineTextWidget keyState;
     private StringWidget kindLabel;
@@ -60,11 +57,11 @@ public final class LlmSettingsScreen extends Screen {
     private EditBox plannerModel;
     private EditBox executorModel;
 
-    public LlmSettingsScreen(@Nullable Screen parent) {
+    public LlmSettingsScreen(Screen parent) {
         this(parent, null);
     }
 
-    public LlmSettingsScreen(@Nullable Screen parent, @Nullable String notice) {
+    public LlmSettingsScreen(Screen parent, String notice) {
         super(Component.translatable("cogito.llm.title"));
         this.parent = parent;
         this.notice = notice;
@@ -97,10 +94,10 @@ public final class LlmSettingsScreen extends Screen {
     @Override
     protected void init() {
         layout = new HeaderAndFooterLayout(this, 28, 52);
-        layout.addTitleHeader(title, font);
+        Widgets.addTitleHeader(layout, title, font);
 
-        LinearLayout body = LinearLayout.vertical().spacing(GAP);
-        body.defaultCellSetting().alignHorizontallyLeft();
+        Widgets.Box body = Widgets.vertical(GAP);
+        body.alignLeft();
         if (notice != null) {
             body.addChild(new MultiLineTextWidget(Component.literal(notice).withStyle(ChatFormatting.YELLOW), font).setMaxWidth(WIDTH));
         }
@@ -109,14 +106,14 @@ public final class LlmSettingsScreen extends Screen {
         executorModel = roleRow(body, "cogito.llm.executor", executor);
 
         body.addChild(heading("cogito.llm.providers"));
-        LinearLayout pick = LinearLayout.horizontal().spacing(GAP);
-        pick.addChild(CycleButton.builder((Draft d) -> Component.literal(d.name.equals(d.kind.label) ? d.name : d.name + " · " + d.kind.label),
+        Widgets.Box pick = Widgets.horizontal(GAP);
+        pick.addChild(Widgets.cycle((Draft d) -> Component.literal(d.name.equals(d.kind.label) ? d.name : d.name + " · " + d.kind.label),
                         drafts.get(editing))
                 .withValues(drafts)
                 .create(0, 0, WIDTH - 64 - GAP, 20, Component.translatable("cogito.llm.editing"), (button, draft) -> switchTo(draft)));
         pick.addChild(Button.builder(Component.translatable("cogito.llm.delete"), b -> delete()).width(64).build());
         body.addChild(pick);
-        LinearLayout add = LinearLayout.horizontal().spacing(GAP);
+        Widgets.Box add = Widgets.horizontal(GAP);
         int addWidth = (WIDTH - 2 * GAP) / 3;
         for (LlmSettings.Kind kind : LlmSettings.Kind.values()) {
             add.addChild(Button.builder(Component.translatable("cogito.llm.add", kind.label), b -> add(kind)).width(addWidth).build());
@@ -128,9 +125,9 @@ public final class LlmSettingsScreen extends Screen {
         baseUrl = field(body, "cogito.llm.base_url", 256, "cogito.llm.base_url.tip");
         key = field(body, "cogito.llm.key", 512, "cogito.llm.key.tip");
         // What is typed shows as stars; the key itself is never put back into the box.
-        key.addFormatter((text, offset) -> FormattedCharSequence.forward("*".repeat(text.length()), Style.EMPTY));
+        Widgets.mask(key);
         key.setResponder(s -> refreshKeyState());
-        LinearLayout keyRow = LinearLayout.horizontal().spacing(GAP);
+        Widgets.Box keyRow = Widgets.horizontal(GAP);
         keyState = keyRow.addChild(new MultiLineTextWidget(Component.empty(), font).setMaxWidth(WIDTH - 90 - GAP));
         keyRow.addChild(Button.builder(Component.translatable("cogito.llm.clear_key"), b -> clearKey()).width(90).build());
         body.addChild(keyRow);
@@ -140,7 +137,7 @@ public final class LlmSettingsScreen extends Screen {
         images = body.addChild(CycleButton.onOffBuilder(true).create(0, 0, WIDTH, 20, Component.translatable("cogito.llm.images")));
         images.setTooltip(Tooltip.create(Component.translatable("cogito.llm.images.tip")));
 
-        LinearLayout prices = LinearLayout.horizontal().spacing(GAP);
+        Widgets.Box prices = Widgets.horizontal(GAP);
         prices.addChild(label("cogito.llm.price", LABEL));
         int priceWidth = (FIELD - GAP) / 2;
         inPrice = prices.addChild(price("cogito.llm.price.in", priceWidth));
@@ -153,12 +150,12 @@ public final class LlmSettingsScreen extends Screen {
         body.addChild(new MultiLineTextWidget(Component.translatable("cogito.llm.where", LlmSettings.DIR.toString())
                 .withStyle(ChatFormatting.GRAY), font).setMaxWidth(WIDTH));
 
-        scroller = new ScrollableLayout(minecraft, body, layout.getContentHeight());
-        layout.addToContents(scroller);
+        scroller = new Widgets.Scroller(minecraft, body, Widgets.contentHeight(layout));
+        Widgets.addToContents(layout, scroller);
 
-        LinearLayout footer = LinearLayout.vertical().spacing(GAP);
+        Widgets.Box footer = Widgets.vertical(GAP);
         statusText = footer.addChild(new MultiLineTextWidget(status, font).setMaxWidth(WIDTH).setMaxRows(2));
-        LinearLayout buttons = LinearLayout.horizontal().spacing(8);
+        Widgets.Box buttons = Widgets.horizontal(8);
         buttons.addChild(Button.builder(Component.translatable("cogito.llm.save"), b -> save()).width(150).build());
         buttons.addChild(Button.builder(Component.translatable("gui.cancel"), b -> onClose()).width(150).build());
         footer.addChild(buttons);
@@ -174,9 +171,13 @@ public final class LlmSettingsScreen extends Screen {
         if (layout == null) {
             return;
         }
-        scroller.arrangeElements();
-        scroller.setMaxHeight(layout.getContentHeight());
+        scroller.fit(Widgets.contentHeight(layout));
         layout.arrangeElements();
+    }
+
+    @Override
+    protected boolean onScroll(double mouseX, double mouseY, double scrollY) {
+        return scroller != null && scroller.scrolled(mouseX, mouseY, scrollY);
     }
 
     @Override
@@ -205,23 +206,23 @@ public final class LlmSettingsScreen extends Screen {
     }
 
     /** One layer: its provider, its model, and how hard it thinks. Returns the model box. */
-    private EditBox roleRow(LinearLayout body, String label, RoleDraft role) {
-        LinearLayout row = LinearLayout.horizontal().spacing(GAP);
+    private EditBox roleRow(Widgets.Box body, String label, RoleDraft role) {
+        Widgets.Box row = Widgets.horizontal(GAP);
         row.addChild(label(label, 60));
         List<String> ids = drafts.stream().map(d -> d.id).toList();
-        CycleButton<String> provider = CycleButton.builder((String id) -> Component.literal(nameOf(id)), role.profile)
+        CycleButton<String> provider = Widgets.cycle((String id) -> Component.literal(nameOf(id)), role.profile)
                 .withValues(ids)
                 .displayOnlyValue()
                 .create(0, 0, 104, 20, Component.translatable("cogito.llm.provider"), (button, id) -> role.profile = id);
         provider.setTooltip(Tooltip.create(Component.translatable(label + ".tip")));
         row.addChild(provider);
-        EditBox model = new EditBox(font, 112, 20, Component.translatable("cogito.llm.model"));
+        EditBox model = Widgets.editBox(font, 112, 20, Component.translatable("cogito.llm.model"));
         model.setMaxLength(128);
         model.setValue(role.model);
         model.setHint(Component.translatable("cogito.llm.model.hint").withStyle(ChatFormatting.DARK_GRAY));
         model.setTooltip(Tooltip.create(Component.translatable("cogito.llm.model.tip")));
         row.addChild(model);
-        CycleButton<String> effort = CycleButton.builder((String e) -> Component.translatable("cogito.llm.effort." + e), role.effort)
+        CycleButton<String> effort = Widgets.cycle((String e) -> Component.translatable("cogito.llm.effort." + e), role.effort)
                 .withValues(LlmSettings.EFFORTS)
                 .displayOnlyValue()
                 .create(0, 0, 80, 20, Component.translatable("cogito.llm.effort"), (button, e) -> role.effort = e);
@@ -231,10 +232,10 @@ public final class LlmSettingsScreen extends Screen {
         return model;
     }
 
-    private EditBox field(LinearLayout body, String label, int maxLength, @Nullable String tip) {
-        LinearLayout row = LinearLayout.horizontal().spacing(GAP);
+    private EditBox field(Widgets.Box body, String label, int maxLength, String tip) {
+        Widgets.Box row = Widgets.horizontal(GAP);
         row.addChild(label(label, LABEL));
-        EditBox box = new EditBox(font, FIELD, 20, Component.translatable(label));
+        EditBox box = Widgets.editBox(font, FIELD, 20, Component.translatable(label));
         box.setMaxLength(maxLength);
         if (tip != null) {
             box.setTooltip(Tooltip.create(Component.translatable(tip)));
@@ -245,7 +246,7 @@ public final class LlmSettingsScreen extends Screen {
     }
 
     private EditBox price(String hint, int width) {
-        EditBox box = new EditBox(font, width, 20, Component.translatable(hint));
+        EditBox box = Widgets.editBox(font, width, 20, Component.translatable(hint));
         box.setMaxLength(12);
         box.setFilter(s -> s.matches("[0-9]*\\.?[0-9]*"));
         box.setHint(Component.translatable(hint).withStyle(ChatFormatting.DARK_GRAY));
@@ -278,7 +279,7 @@ public final class LlmSettingsScreen extends Screen {
         baseUrl.setHint(Component.literal(d.kind.officialUrl).withStyle(ChatFormatting.DARK_GRAY));
         key.setValue(d.typedKey);
         keyVariable.setValue(d.keyVariable);
-        keyVariable.setHint(Component.literal(d.kind.keyVariables.getFirst()).withStyle(ChatFormatting.DARK_GRAY));
+        keyVariable.setHint(Component.literal(d.kind.keyVariables.get(0)).withStyle(ChatFormatting.DARK_GRAY));
         images.setValue(d.images);
         inPrice.setValue(d.inPrice);
         outPrice.setValue(d.outPrice);
@@ -332,7 +333,7 @@ public final class LlmSettingsScreen extends Screen {
         }
         saveDraft();
         Draft gone = drafts.remove(editing);
-        String first = drafts.getFirst().id;
+        String first = drafts.get(0).id;
         if (planner.profile.equals(gone.id)) {
             planner.profile = first;
         }
@@ -422,7 +423,7 @@ public final class LlmSettingsScreen extends Screen {
         return d == null ? id : d.name;
     }
 
-    private @Nullable Draft find(String id) {
+    private Draft find(String id) {
         for (Draft d : drafts) {
             if (d.id.equals(id)) {
                 return d;
@@ -432,7 +433,7 @@ public final class LlmSettingsScreen extends Screen {
     }
 
     private String existing(String id) {
-        return find(id) != null ? id : drafts.getFirst().id;
+        return find(id) != null ? id : drafts.get(0).id;
     }
 
     /** A provider as edited: the stored key is kept unless a new one is typed or it is cleared. */

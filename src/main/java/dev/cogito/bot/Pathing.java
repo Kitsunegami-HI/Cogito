@@ -8,8 +8,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import dev.cogito.compat.Mc;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.Tags;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -67,7 +67,7 @@ final class Pathing {
         String until = args.has("until_item") ? Bot.call(() -> Bot.itemId(new ItemStack(Bot.item(J.str(args, "until_item"))))) : null;
         // Only ore is hidden. Trees and stone are there to be seen, and hunting for them by tunnel would be absurd.
         boolean legit = Config.get().legitMiningOnServers && Bot.call(() -> Bot.mc().getSingleplayerServer() == null
-                && blocks.stream().anyMatch(block -> block.defaultBlockState().is(Tags.Blocks.ORES)));
+                && blocks.stream().anyMatch(block -> Mc.isOre(block.defaultBlockState())));
         Integer oreLevel = args.has("ore_level") ? J.integer(args, "ore_level") : null;
         return BaritoneBridge.collect(blocks, J.integer(args, "count"), J.integer(args, "timeout_s", 120) * 1000L,
                 baseline(args), until, legit, oreLevel);

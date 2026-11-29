@@ -12,10 +12,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * A provider drops the one a refusal names and asks again, and remembers it for that model, so a model that cannot
  * think, or a server that only claims an API, still works with what it has.
  */
-final class Rejected {
+public final class Rejected {
     private final Map<String, Set<String>> byModel = new ConcurrentHashMap<>();
 
-    boolean has(String model, String option) {
+    public boolean has(String model, String option) {
         return byModel.getOrDefault(model, Set.of()).contains(option);
     }
 
@@ -23,7 +23,7 @@ final class Rejected {
      * Drops the first option, among those this request sent, whose keywords appear in the refusal. Returns whether one
      * was dropped; if none was, asking again would be refused again.
      */
-    boolean drop(String model, String refusal, Map<String, String[]> keywords, Set<String> sent) {
+    public boolean drop(String model, String refusal, Map<String, String[]> keywords, Set<String> sent) {
         String text = refusal == null ? "" : refusal.toLowerCase(Locale.ROOT);
         for (Map.Entry<String, String[]> option : keywords.entrySet()) {
             if (!sent.contains(option.getKey()) || has(model, option.getKey())) {

@@ -9,7 +9,7 @@ import dev.cogito.CogitoMod;
 import dev.cogito.Config;
 import dev.cogito.agent.ExternalTools;
 import dev.cogito.bot.J;
-import net.neoforged.fml.ModList;
+import dev.cogito.compat.Mc;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -128,7 +128,6 @@ public final class McpServer {
 
     /** The version from the mod's own metadata, so an MCP client can tell which build it talks to. */
     private static String version() {
-        return ModList.get().getModContainerById(CogitoMod.MOD_ID)
-                .map(mod -> mod.getModInfo().getVersion().toString()).orElse("unknown");
+        return Mc.modVersion(CogitoMod.MOD_ID);
     }
 }

@@ -3,6 +3,8 @@ package dev.cogito.control;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.cogito.compat.Input;
+import dev.cogito.compat.Mc;
 import dev.cogito.CogitoMod;
 import dev.cogito.Config;
 import dev.cogito.agent.AgentLoop;
@@ -14,8 +16,6 @@ import dev.cogito.ui.LlmSettingsScreen;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.PauseScreen;
-import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
-import net.minecraft.client.input.KeyEvent;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -64,22 +64,22 @@ public final class Control {
     }
 
     /** Handles the takeover key. Returns true when the event was consumed. */
-    public static boolean onRealKey(int action, KeyEvent event) {
+    public static boolean onRealKey(int action, int key) {
         if (injecting || action != 1 || CogitoMod.TAKEOVER_KEY == null) {
             return false;
         }
         Minecraft mc = Minecraft.getInstance();
         // The person may be rebinding this very key. While the AI drives, though, the key must still take control back:
         // the screen would get nothing anyway, since every other real key is dropped.
-        if (!ai && mc.screen instanceof KeyBindsScreen) {
+        if (!ai && Mc.isKeyBindsScreen(mc.screen)) {
             return false;
         }
         InputConstants.Key bound = CogitoMod.TAKEOVER_KEY.getKey();
-        boolean takeover = bound.getType() == InputConstants.Type.KEYSYM && bound.getValue() == event.key();
+        boolean takeover = bound.getType() == InputConstants.Type.KEYSYM && bound.getValue() == key;
         // While the AI drives, the default key (F8) works as well. Every other real key is dropped then, so it means nothing
         // else, and a binding changed on a modded screen, or bound to a mouse button, cannot leave the person without a way back.
         InputConstants.Key standard = CogitoMod.TAKEOVER_KEY.getDefaultKey();
-        if (ai && standard.getType() == InputConstants.Type.KEYSYM && standard.getValue() == event.key()) {
+        if (ai && standard.getType() == InputConstants.Type.KEYSYM && standard.getValue() == key) {
             takeover = true;
         }
         if (!takeover) {
@@ -152,7 +152,7 @@ public final class Control {
         Minecraft mc = Minecraft.getInstance();
         // Release the OS cursor while the mixin still lets the call through.
         if (mc.mouseHandler.isMouseGrabbed()) {
-            InputConstants.grabOrReleaseMouse(mc.getWindow(), GLFW_CURSOR_NORMAL,
+            Input.grabOrReleaseMouse(GLFW_CURSOR_NORMAL,
                     mc.getWindow().getScreenWidth() / 2.0, mc.getWindow().getScreenHeight() / 2.0);
         }
         KeyMapping.releaseAll();
@@ -164,8 +164,8 @@ public final class Control {
         // An external takeover, or F8 pressed on one of these screens, can find the person where the AI could rebind the
         // takeover key or change Cogito's own settings (the link's address and token, the models). The AI may not open
         // them, so it may not inherit them either.
-        if (mc.screen instanceof KeyBindsScreen keyBinds) {
-            keyBinds.selectedKey = null;
+        if (Mc.isKeyBindsScreen(mc.screen)) {
+            Mc.clearKeyBindSelection(mc.screen);
             mc.setScreen(null);
         } else if (mc.screen instanceof LinkSettingsScreen || mc.screen instanceof LlmSettingsScreen) {
             mc.setScreen(null);
@@ -183,9 +183,7 @@ public final class Control {
         }
         Minecraft mc = Minecraft.getInstance();
         // The AI's released keys, and then the takeover key's own release, would land in a key binds entry left selected.
-        if (mc.screen instanceof KeyBindsScreen keyBinds) {
-            keyBinds.selectedKey = null;
-        }
+        Mc.clearKeyBindSelection(mc.screen);
         VirtualInput.releaseAll();
         VirtualInput.reset();
         if (!humanLock) {
@@ -195,7 +193,7 @@ public final class Control {
         ai = false;
         AgentLoop.get().onHumanTookOver();
         if (mc.mouseHandler.isMouseGrabbed()) {
-            InputConstants.grabOrReleaseMouse(mc.getWindow(), GLFW_CURSOR_DISABLED,
+            Input.grabOrReleaseMouse(GLFW_CURSOR_DISABLED,
                     mc.getWindow().getScreenWidth() / 2.0, mc.getWindow().getScreenHeight() / 2.0);
             mc.mouseHandler.setIgnoreFirstMove();
         }

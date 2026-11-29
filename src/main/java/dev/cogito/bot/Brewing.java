@@ -1,23 +1,20 @@
 package dev.cogito.bot;
 
+import dev.cogito.compat.Brewer;
+import dev.cogito.compat.BrewingCompat;
+import dev.cogito.compat.PotionEntry;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.BrewingStandMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.alchemy.Potion;
-import net.minecraft.world.item.alchemy.PotionBrewing;
-import net.minecraft.world.item.alchemy.PotionContents;
-import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -65,12 +62,6 @@ final class Brewing {
 
     // ---- naming ----
 
-    static Holder<Potion> potion(String raw) {
-        Identifier id = Bot.id(raw);
-        return BuiltInRegistries.POTION.get(id).map(holder -> (Holder<Potion>) holder)
-                .orElseThrow(() -> new ApiError("bad_argument", "no potion named " + raw, "potions() lists the ids; long_ and strong_ kinds are separate"));
-    }
-
     static Item formItem(String form) {
         return switch (form.toLowerCase(Locale.ROOT).replace("minecraft:", "").replace("_potion", "")) {
             case "potion", "drink", "drinkable", "" -> Items.POTION;
@@ -83,20 +74,18 @@ final class Brewing {
     private static JsonObject potionsJson(String query) {
         JsonArray out = new JsonArray();
         String needle = query.toLowerCase(Locale.ROOT);
-        BuiltInRegistries.POTION.listElements().forEach(holder -> {
-            String id = holder.key().identifier().toString();
-            String name = PotionContents.createItemStack(Items.POTION, holder).getHoverName().getString();
-            if (needle.isEmpty() || id.contains(needle) || name.toLowerCase(Locale.ROOT).contains(needle)) {
-                out.add(J.obj("id", id, "name", name));
+        for (PotionEntry entry : BrewingCompat.allPotions()) {
+            if (needle.isEmpty() || entry.id().contains(needle) || entry.name().toLowerCase(Locale.ROOT).contains(needle)) {
+                out.add(J.obj("id", entry.id(), "name", entry.name()));
             }
-        });
+        }
         return J.obj("potions", out);
     }
 
     // ---- the chain ----
 
     /** Every item a brewing stand accepts as an ingredient here, mods included. */
-    private static List<Item> ingredients(PotionBrewing brewing) {
+    private static List<Item> ingredients(Brewer brewing) {
         List<Item> out = new ArrayList<>();
         for (Item item : BuiltInRegistries.ITEM) {
             if (brewing.isIngredient(new ItemStack(item))) {
@@ -106,25 +95,9 @@ final class Brewing {
         return out;
     }
 
-    /**
-     * The brewing recipes in force: the server's own in a world of one's own, mods included; on a server the client has
-     * nothing, so the vanilla set is built here.
-     */
-    private static PotionBrewing brewing() {
-        var server = Bot.mc().getSingleplayerServer();
-        if (server != null) {
-            return server.potionBrewing();
-        }
-        PotionBrewing fromLevel = Bot.level().potionBrewing();
-        if (fromLevel.isIngredient(new ItemStack(Items.NETHER_WART))) {
-            return fromLevel;
-        }
-        return PotionBrewing.bootstrap(Bot.level().enabledFeatures(), Bot.level().registryAccess());
-    }
-
     /** Client thread. The shortest chain from any of the starts, the earlier starts preferred among equals. Null if none leads there. */
     static Chain chain(ItemStack target, List<ItemStack> starts) {
-        PotionBrewing brewing = brewing();
+        Brewer brewing = BrewingCompat.brewer();
         List<Item> ingredients = ingredients(brewing);
         Map<String, ItemStack> stacks = new HashMap<>();
         Map<String, String> parent = new HashMap<>();
@@ -170,7 +143,7 @@ final class Brewing {
     }
 
     private static ItemStack waterBottle() {
-        return PotionContents.createItemStack(Items.POTION, Potions.WATER);
+        return BrewingCompat.waterBottle();
     }
 
     /** Client thread. Bottles to start from: potions carried and in known chests that could cover the count, then water. */
@@ -211,11 +184,11 @@ final class Brewing {
         if (hash < 0) {
             return new ItemStack(Bot.item(key));
         }
-        return PotionContents.createItemStack(Bot.item(key.substring(0, hash)), potion(key.substring(hash + 1)));
+        return BrewingCompat.createPotion(Bot.item(key.substring(0, hash)), key.substring(hash + 1));
     }
 
     private static JsonObject planJson(JsonObject args) {
-        ItemStack target = PotionContents.createItemStack(formItem(J.str(args, "form", "potion")), potion(J.str(args, "potion")));
+        ItemStack target = BrewingCompat.createPotion(formItem(J.str(args, "form", "potion")), J.str(args, "potion"));
         int count = J.integer(args, "count", 1);
         Chain chain = chain(target, starts(count));
         if (chain == null) {
@@ -248,7 +221,7 @@ final class Brewing {
     }
 
     static JsonElement brewFn(JsonObject args) {
-        ItemStack target = Bot.call(() -> PotionContents.createItemStack(formItem(J.str(args, "form", "potion")), potion(J.str(args, "potion"))));
+        ItemStack target = Bot.call(() -> BrewingCompat.createPotion(formItem(J.str(args, "form", "potion")), J.str(args, "potion")));
         String targetKey = Bot.itemKey(target);
         int wanted = J.integer(args, "count", 1);
         long started = System.currentTimeMillis();

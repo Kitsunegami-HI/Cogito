@@ -1511,7 +1511,7 @@ public final class AgentLoop {
         Goal goal = current;
         if (Minecraft.getInstance().player != null) {
             JsonObject notes = Bot.call(() -> ModText.notesInPlay(goal == null ? null : goal.text));
-            if (!notes.isEmpty()) {
+            if (notes.size() > 0) {
                 state.add("mod_notes", notes);
             }
             // What mods wrote for the things carried or near, and for whatever the goal names.

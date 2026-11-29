@@ -3,7 +3,7 @@ package dev.cogito.vision;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.cogito.bot.ApiError;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
+import dev.cogito.compat.Frames;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
@@ -19,7 +19,6 @@ import java.nio.file.Path;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
@@ -61,7 +60,7 @@ public final class FrameGrabber {
         Minecraft mc = Minecraft.getInstance();
         mc.execute(() -> {
             try {
-                Screenshot.takeScreenshot(mc.getMainRenderTarget(), image -> {
+                Frames.capture(image -> {
                     // Arriving after the caller gave up: nobody will close it, and it is native memory.
                     if (!pending.complete(image)) {
                         image.close();
@@ -109,8 +108,11 @@ public final class FrameGrabber {
 
     /** The caller stopped waiting: the capture is closed whether it arrives later or arrived just now. */
     private static void dropLate(CompletableFuture<NativeImage> pending) {
-        if (!pending.cancel(false) && pending.state() == Future.State.SUCCESS) {
-            pending.resultNow().close();
+        if (!pending.cancel(false) && !pending.isCompletedExceptionally()) {
+            NativeImage arrived = pending.getNow(null);
+            if (arrived != null) {
+                arrived.close();
+            }
         }
     }
 
@@ -142,11 +144,10 @@ public final class FrameGrabber {
                 int n = 0;
                 for (int sy = sy0; sy < sy1; sy++) {
                     for (int sx = sx0; sx < sx1; sx++) {
-                        // NativeImage.getPixel is ARGB here (26.1), red in the third byte.
-                        int argb = full.getPixel(sx, sy);
-                        r += (argb >> 16) & 0xFF;
-                        g += (argb >> 8) & 0xFF;
-                        b += argb & 0xFF;
+                        int rgb24 = Frames.rgb(full, sx, sy);
+                        r += (rgb24 >> 16) & 0xFF;
+                        g += (rgb24 >> 8) & 0xFF;
+                        b += rgb24 & 0xFF;
                         n++;
                     }
                 }
@@ -159,8 +160,7 @@ public final class FrameGrabber {
         try (NativeImage out = new NativeImage(w, h, false)) {
             for (int y = 0; y < h; y++) {
                 for (int x = 0; x < w; x++) {
-                    int p = rgb[y * w + x];
-                    out.setPixel(x, y, 0xFF000000 | p);
+                    Frames.setRgb(out, x, y, rgb[y * w + x]);
                 }
             }
             Path temp = Files.createTempFile("cogito-frame", ".png");

@@ -519,7 +519,7 @@ class Hub:
                 if not isinstance(cursor := dig(result, "nextCursor"), str):
                     return
         if cmd == "notify":
-            if not 0 < len(rest) <= 500:  # the mod shows at most 500 characters (§8)
+            if not 0 < len(rest.encode("utf-16-le")) // 2 <= 500:  # the mod shows at most 500 UTF-16 code units (§8)
                 raise CommandError("usage: notify <text of 1 to 500 characters>")
             return await link.notify("cogito/notify", {"text": rest})
         if cmd == "call":

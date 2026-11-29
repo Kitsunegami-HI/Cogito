@@ -13,7 +13,9 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.core.BlockPos;
 import net.neoforged.fml.ModList;
 
+import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -58,17 +60,73 @@ public final class MemoryStore {
         return Config.home().resolve("worlds");
     }
 
-    /** Client thread. "sp-<save folder>" or "mp-<host>", or null outside a world. */
+    /**
+     * Client thread. "sp-<save folder>" or "mp-<host>", or null outside a world. Where the file system ignores case, the
+     * spelling of the world's existing folder, so one folder is always one key.
+     */
     public static String currentWorldKey() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
             return null;
         }
         if (mc.getSingleplayerServer() != null) {
-            return "sp-" + sanitize(mc.getSingleplayerServer().getWorldData().getLevelName());
+            return folderKey("sp-" + sanitize(mc.getSingleplayerServer().getWorldData().getLevelName()));
         }
         ServerData server = mc.getCurrentServer();
-        return "mp-" + sanitize(server == null ? "unknown" : server.ip);
+        return folderKey("mp-" + sanitize(server == null ? "unknown" : server.ip));
+    }
+
+    private static final Object KEY_LOCK = new Object();
+    private static String keyAsBuilt;
+    private static String keyOnDisk;
+
+    /**
+     * The key as the worlds folder spells it. A level renamed only in case, or a server address typed with other capitals,
+     * names the same folder on Windows (and on a default macOS volume), and must not become a second key for it: its goals
+     * would be loaded and indexed at once. On a file system that tells case apart, those are two folders and two keys.
+     * Remembered for the last key built, as this runs every tick.
+     */
+    private static String folderKey(String built) {
+        synchronized (KEY_LOCK) {
+            if (built.equals(keyAsBuilt)) {
+                return keyOnDisk;
+            }
+            String key = built;
+            Path dir = worldsDir();
+            Path exact = dir.resolve(built);
+            if (Files.isDirectory(exact)) {
+                try (Stream<Path> worlds = Files.list(dir)) {
+                    List<String> names = worlds.map(world -> world.getFileName().toString()).filter(name -> name.equalsIgnoreCase(built)).toList();
+                    if (!names.contains(built)) {
+                        for (String name : names) {
+                            if (Files.isSameFile(dir.resolve(name), exact)) {
+                                key = name;
+                                break;
+                            }
+                        }
+                    }
+                } catch (IOException | RuntimeException e) {
+                    CogitoMod.LOG.warn("Could not list {}: {}", dir, e.toString());
+                }
+            }
+            keyAsBuilt = built;
+            keyOnDisk = key;
+            return key;
+        }
+    }
+
+    /** The key of every world with a folder here, sorted: each save and server played, whether or not it is loaded. */
+    public static List<String> worldKeys() {
+        List<String> out = new ArrayList<>();
+        if (!Files.isDirectory(worldsDir())) {
+            return out;
+        }
+        try (Stream<Path> worlds = Files.list(worldsDir())) {
+            worlds.filter(Files::isDirectory).map(world -> world.getFileName().toString()).sorted().forEach(out::add);
+        } catch (IOException e) {
+            CogitoMod.LOG.warn("Could not list {}: {}", worldsDir(), e.toString());
+        }
+        return out;
     }
 
     /** A file belonging to one world, or null if it does not exist. */
@@ -88,8 +146,11 @@ public final class MemoryStore {
         try {
             Files.createDirectories(dir);
             Path temp = dir.resolve(name + ".tmp");
-            Files.writeString(temp, text);
-            Files.move(temp, dir.resolve(name), StandardCopyOption.REPLACE_EXISTING);
+            // Encoded with replacement: half of a surrogate pair in one string (a goal's text, a model's words) must not stop
+            // every later write of the file, as Files.writeString would.
+            Files.write(temp, text.getBytes(StandardCharsets.UTF_8));
+            // Without ATOMIC_MOVE, Windows deletes the old file first, so a crash in between would lose goals.json altogether.
+            Files.move(temp, dir.resolve(name), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             CogitoMod.LOG.warn("Could not write {} for {}: {}", name, key, e.toString());
         }
@@ -97,6 +158,11 @@ public final class MemoryStore {
 
     private static String sanitize(String raw) {
         String cleaned = raw.replaceAll("[\\\\/:*?\"<>|\\s]+", "_");
+        if (File.separatorChar == '\\') {
+            // Windows drops trailing dots from a folder's name, so "World." is the folder "World": the key must be too,
+            // or the folder listing and the key would name one world in two ways.
+            cleaned = cleaned.replaceAll("\\.+$", "");
+        }
         return cleaned.isEmpty() ? "unnamed" : cleaned;
     }
 
@@ -300,7 +366,8 @@ public final class MemoryStore {
             Path dir = worldsDir().resolve(key);
             Files.createDirectories(dir);
             JsonObject row = J.obj("time", Instant.now().toString(), "kind", kind, "text", text);
-            Files.writeString(dir.resolve("journal.jsonl"), row + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            Files.write(dir.resolve("journal.jsonl"), (row + "\n").getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE,
+                    StandardOpenOption.APPEND);
         } catch (IOException | ApiError e) {
             CogitoMod.LOG.warn("Could not write the journal: {}", e.toString());
         }

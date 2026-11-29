@@ -21,6 +21,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
  * How each goal of the last week ended, across worlds, so a result can still be found after the fact: get_goal,
@@ -32,6 +35,10 @@ import java.util.List;
  * about by id, and the newest {@link #KEEP_WITHOUT_REF} of those are kept. A file that cannot be read is never written
  * over: after a read error it is read again later, and one that cannot be parsed, in whole or in part, is first kept
  * beside it as {@code ended_goals.json.unreadable}.
+ *
+ * <p>A write that fails (the file held by another program, or the writing thread interrupted by the person's takeover
+ * key) is not left to the next goal's end, which may never come: it is tried again every few seconds on a thread of its
+ * own, and once more as the game closes ({@link #flush}), since goals.json has already let go of those goals.
  */
 final class EndedGoals {
     static final long KEEP_MILLIS = 7L * 24 * 3600 * 1000;
@@ -125,6 +132,10 @@ final class EndedGoals {
     private static String setAside;
     private static long retryAt;
     private static boolean warnedUnread;
+    /** Rows in memory that the file does not have yet: a write failed or was put off. Guarded by the class lock. */
+    private static boolean dirty;
+    private static boolean retryScheduled;
+    private static ScheduledExecutorService retrier;
 
     private EndedGoals() {}
 
@@ -266,6 +277,8 @@ final class EndedGoals {
         if (!read) {
             // Written now, it would hold this session's rows alone and the week's would be gone; they stay in memory meanwhile.
             CogitoMod.LOG.warn("{} is not written while it cannot be read; the goals ended since are kept in memory", file);
+            dirty = true;
+            scheduleRetry();
             return;
         }
         JsonArray out = new JsonArray();
@@ -287,9 +300,51 @@ final class EndedGoals {
             // Encoded with replacement: half of a surrogate pair in one goal's text must not stop every later write.
             Files.write(temp, out.toString().getBytes(StandardCharsets.UTF_8));
             Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            if (dirty) {
+                CogitoMod.LOG.info("{} is written again", file);
+            }
+            dirty = false;
         } catch (IOException e) {
-            // A file that could not be kept aside is not written over: the next record tries both again.
-            CogitoMod.LOG.warn("Could not write {}: {}", file, e.toString());
+            // A file that could not be kept aside is not written over: the retry tries both again.
+            CogitoMod.LOG.warn("Could not write {}: {}; trying again shortly", file, e.toString());
+            dirty = true;
+            scheduleRetry();
+        }
+    }
+
+    /** Holding the class lock. One retry at a time, on a daemon thread that no takeover key interrupts. */
+    private static void scheduleRetry() {
+        if (retryScheduled) {
+            return;
+        }
+        if (retrier == null) {
+            retrier = Executors.newSingleThreadScheduledExecutor(run -> {
+                Thread thread = new Thread(run, "Cogito-EndedGoals");
+                thread.setDaemon(true);
+                return thread;
+            });
+        }
+        retryScheduled = true;
+        retrier.schedule(EndedGoals::flush, RETRY_MILLIS + 100, TimeUnit.MILLISECONDS);
+    }
+
+    /**
+     * Writes the rows the file does not have yet, if any: reading the file first when that has not worked, as a write
+     * must not lose the week's rows. Tried again later while it fails. Any thread; also called as the game closes.
+     */
+    static synchronized void flush() {
+        retryScheduled = false;
+        if (!dirty) {
+            return;
+        }
+        if (!read) {
+            retryAt = 0;
+            load(); // writes what is pending once the file has been read
+        } else {
+            save(ended);
+        }
+        if (dirty) {
+            scheduleRetry();
         }
     }
 

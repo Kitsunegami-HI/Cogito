@@ -26,6 +26,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Executors;
@@ -63,6 +65,15 @@ public final class GameLink {
     private static volatile long changedSince;
     private static volatile boolean statusNow;
     private static volatile long lastStatus;
+    /**
+     * Goals whose goal_end is in the event log, newest last, at most {@link #ENDED_KEPT}: nothing more about them is
+     * logged (docs/link-protocol.md §5.2). The agent can still emit about such a goal for a moment, a plan whose request
+     * was under way when the goal was cancelled, or a step of a goal whose end was recorded on its copy in another world,
+     * so this is checked by id where every goal event passes. The check and the append are one step under this set's lock.
+     */
+    private static final Set<String> endedGoals = new LinkedHashSet<>();
+    private static final int ENDED_KEPT = 4096;
+    private static final Set<String> GOAL_KINDS = Set.of("goal_start", "goal_state", "goal_end", "plan", "step_end");
 
     private GameLink() {}
 
@@ -161,6 +172,33 @@ public final class GameLink {
             return;
         }
         markChanged();
+        if (GOAL_KINDS.contains(kind)) {
+            JsonElement id = data.has("goal_id") ? data.get("goal_id") : data.get("id");
+            String goalId = id != null && id.isJsonPrimitive() ? id.getAsString() : null;
+            if (goalId != null) {
+                // Never waits: the event log's append does not, and nothing else is done under this lock.
+                synchronized (endedGoals) {
+                    if (endedGoals.contains(goalId)) {
+                        CogitoMod.LOG.debug("Link: dropped {} for goal {}, which has ended", kind, goalId);
+                        return;
+                    }
+                    if (kind.equals("goal_end")) {
+                        endedGoals.add(goalId);
+                        Iterator<String> oldest = endedGoals.iterator();
+                        while (endedGoals.size() > ENDED_KEPT) {
+                            oldest.next();
+                            oldest.remove();
+                        }
+                    }
+                    logAgentEvent(events, kind, data);
+                }
+                return;
+            }
+        }
+        logAgentEvent(events, kind, data);
+    }
+
+    private static void logAgentEvent(EventLog events, String kind, JsonObject data) {
         switch (kind) {
             case "goal_start" -> {
                 JsonObject out = pick(data, "goal_id:id", "ref", "text", "horizon", "source", "resumed");

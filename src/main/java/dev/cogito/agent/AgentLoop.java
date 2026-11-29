@@ -83,6 +83,11 @@ public final class AgentLoop {
 
     private AgentLoop() {}
 
+    /** The game is closing: whatever record of ended goals could not be written yet gets one more try. */
+    public static void onGameExit() {
+        EndedGoals.flush();
+    }
+
     public static AgentLoop get() {
         return INSTANCE;
     }
@@ -204,18 +209,19 @@ public final class AgentLoop {
     /**
      * Holding the lock. The new goal goes first and the one running waits right behind it, except that a long goal does
      * not push a short one aside: it waits behind the short goals, where it would yield to them at once anyway. The
-     * linked server never sets the person's own goal aside, nor puts a goal ahead of the person's goal that runs next:
-     * the one the agent is on, or, while that is being let go of, the first in the queue.
+     * linked server never pushes the person's own goals back: while the person has a goal running or waiting in this
+     * world, it may only queue (docs/link-protocol.md §6.2), as with replace.
      */
     private void interrupt(Goal goal, Caller caller, List<Runnable> after) {
         Goal running = liveCurrent();
         if (caller == Caller.LINK) {
-            Goal next = running != null && !queue.contains(running) ? running : queue.isEmpty() ? null : queue.get(0);
-            Goal person = running != null && isPerson(running) ? running : next != null && isPerson(next) ? next : null;
+            // Every goal of this world's queue would move back by one, wherever it stands, so any of the person's counts.
+            Goal person = running != null && isPerson(running) ? running
+                    : queue.stream().filter(AgentLoop::isPerson).findFirst().orElse(null);
             if (person != null) {
                 throw new Refusal("person_goal", person == running
                         ? "the goal the agent is on is the person's own, and only they may set it aside"
-                        : "the goal that runs next is the person's own, and only they may put another goal ahead of it",
+                        : "the person has a goal waiting in this world, and only they may put another goal ahead of it",
                         "use mode queue", J.obj("goal_id", person.id));
             }
         }

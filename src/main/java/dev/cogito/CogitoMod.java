@@ -61,6 +61,7 @@ public final class CogitoMod {
 
     /** The game is closing: the linked server hears a goodbye instead of a dropped connection. */
     private void onClientStopping(ClientStoppingEvent event) {
+        AgentLoop.onGameExit();
         GameLink.shutdown();
     }
 

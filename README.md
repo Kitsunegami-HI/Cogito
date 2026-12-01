@@ -1,3 +1,5 @@
+![Cogito · 我思故游](docs/images/banner.png)
+
 # Cogito（原型）
 
 *An AI that plays Minecraft through a real client: plans, skills, reflexes and vision, with the person able to take back control at any time. NeoForge 26.1.2, NeoForge 1.21.1 and Forge 1.20.1, client only.*

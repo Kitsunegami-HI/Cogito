@@ -162,7 +162,7 @@ mod 启动后在 `http://127.0.0.1:25599/mcp` 提供 MCP 服务（Streamable HTT
 claude mcp add --transport http minecraft http://127.0.0.1:25599/mcp --header "Authorization: Bearer 你的令牌"
 ```
 
-外部 AI 通常只需要 `set_goal`、`get_status`、`get_state`、`get_plan`、`get_events`、`get_screenshot` 和 `cancel`。`set_goal` 可以带一个自己选的 `ref`，同一个 `ref` 重发不会建第二个目标；`get_goal` 按 id 或 `ref` 查一个目标，包括最近 7 天已经结束的；`amend_goal` 给目标追加说明。想亲自操作时也可以用 `api`、`screen`、`usage`、`memory`，不过 Agent 执行目标期间，会动到身体的调用都会被拒绝。`chat` 和 `whisper` 例外，所以外部 AI 的人格可以一边让 Agent 干活一边说话。
+外部 AI 通常只需要 `set_goal`、`get_status`、`get_state`、`get_plan`、`get_events`、`get_screenshot` 和 `cancel`。`set_goal` 可以带一个自己选的 `ref`，同一个 `ref` 重发不会建第二个目标；`get_goal` 按 id 或 `ref` 查一个目标，包括最近 7 天已经结束的；`amend_goal` 给目标追加说明。外部 AI 自己生成了蓝图文件（比如一座文字说不清的宫殿）时，用 `put_blueprint` 把 `.nbt` 等文件交给游戏，`blueprint_info` 看材料和工期，再用 `set_goal` 去建；`list_blueprints`、`find_build_site`、`build_status` 查蓝图、找地方、看进度。链路上传蓝图要玩家在链路设置里开着"允许传入蓝图"（默认开）。想亲自操作时也可以用 `api`、`screen`、`usage`、`memory`，不过 Agent 执行目标期间，会动到身体的调用都会被拒绝。`chat` 和 `whisper` 例外，所以外部 AI 的人格可以一边让 Agent 干活一边说话。
 
 ## 常用设置
 

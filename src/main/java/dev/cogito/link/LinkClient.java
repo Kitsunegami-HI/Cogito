@@ -106,11 +106,13 @@ public final class LinkClient {
     /** Notifications this side reads. One of them that carries "id": null is still read as that notification. */
     static final Set<String> NOTIFICATIONS = Set.of("notifications/initialized", "notifications/cancelled", "cogito/ack",
             "cogito/notify");
+    /** Tools that change the goals: offered only with the goals scope. */
+    static final Set<String> GOAL_TOOLS = Set.of("set_goal", "amend_goal", "cancel");
     /**
-     * Tools that change the goals. They are quick, and once one has started it runs to its end and is answered, past
+     * Tools that change something. They are quick, and once one has started it runs to its end and is answered, past
      * its deadline or a cancel: stopping it halfway could leave the change half made.
      */
-    static final Set<String> MUTATING = Set.of("set_goal", "amend_goal", "cancel");
+    static final Set<String> MUTATING = Set.of("set_goal", "amend_goal", "cancel", "put_blueprint");
 
     // Cogito's own JSON-RPC errors, outside the block JSON-RPC reserves: MCP SDKs raise -32000 and -32001 themselves.
     static final int NOT_INITIALIZED = -31000;
@@ -1371,9 +1373,12 @@ public final class LinkClient {
                 if (!(out.get("scopes") instanceof JsonArray)) {
                     JsonArray scopes = new JsonArray();
                     scopes.add("observe");
-                    if (offersGoalTools()) {
-                        // The tool list follows the scopes (§4.1), so these tools mean the goals scope is granted.
+                    // The tool list follows the scopes (§4.1), so these tools mean their scopes are granted.
+                    if (offersTool(GOAL_TOOLS)) {
                         scopes.add("goals");
+                    }
+                    if (offersTool(Set.of("put_blueprint"))) {
+                        scopes.add("blueprints");
                     }
                     out.add("scopes", scopes);
                 }
@@ -1392,12 +1397,12 @@ public final class LinkClient {
             }
         }
 
-        /** Whether the tools this connection may use include one that changes goals. */
-        private boolean offersGoalTools() {
+        /** Whether the tools this connection may use include one of these. */
+        private boolean offersTool(Set<String> names) {
             try {
                 for (JsonElement tool : host.tools()) {
                     if (tool instanceof JsonObject object && object.get("name") instanceof JsonPrimitive name
-                            && MUTATING.contains(name.getAsString())) {
+                            && names.contains(name.getAsString())) {
                         return true;
                     }
                 }

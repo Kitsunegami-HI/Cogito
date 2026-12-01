@@ -156,7 +156,7 @@ User-Agent: Cogito/0.4.0 (Minecraft 26.1.2)
 - `tools/call` 的参数是 `{name, arguments}`，可以带 `_meta.deadline_ms`：从 Cogito 收到这个请求算起（包括排队的时间），最多等多少毫秒，最大 2⁴⁰。不带就不限时。收到时就已经超时的调用直接回 `-31004`，不会执行。超时后：
   - 还在排队的调用直接作废，不会执行，立刻回 `-31004`；
   - 已经开始的只读调用被中断，回 `-31004`；
-  - 改变状态的工具（`set_goal`、`amend_goal`、`cancel`）一旦开始就会做完，照常回复结果，哪怕已经超时。它们只是登记一下，很快就返回。
+  - 改变状态的工具（`set_goal`、`amend_goal`、`cancel`、`put_blueprint`）一旦开始就会做完，照常回复结果，哪怕已经超时。前三个只是登记一下，很快就返回；`put_blueprint` 要把整个文件读一遍，大蓝图可能要一两秒。
 - 结果是 MCP 的 `CallToolResult`：`content` 里是 `text` 和 `image` 块。带 `structuredContent` 的结果，同时有一个内容相同的 JSON 文本块。
 - 两种失败要区分开：
   - JSON-RPC 错误：§4.2 的表格写明了每种错误码是否执行过。
@@ -281,6 +281,41 @@ Cogito 自己的错误码在 JSON-RPC 保留段（−32768 到 −32000）之外
 - 结果：`{"cancelled": ["gmq1x9c1"]}`，列出被取消的目标。被取消的目标马上就有 `goal_end`（`status` 为 `cancelled`），不用等 agent 停下手里的事；`spent_usd` 是那一刻的花费。
 - 要取消的目标已经结束了，不算错误：结果是 `{"cancelled": [], "already_ended": true, "goal": {…}}`，`goal` 是它结束时的记录，和 `get_goal` 的一样。所以 `cancel` 可以放心重发。
 - 玩家本人的目标服务端取消不了，报 `person_goal`。找不到时报 `not_found`。
+
+#### 蓝图：权限 `observe` 的查询
+
+一座建筑细到用文字说不清时（比如一座宫殿），服务端可以自己生成蓝图文件，用 `put_blueprint` 交给游戏，再下一个目标去建。下面四个查询和 Cogito 内部同名函数的回答一样，参数是封闭的：带了不认识的参数时报 `bad_argument`。
+
+- **`list_blueprints`**，不带参数：游戏目录 `cogito/blueprints` 里的蓝图和内置蓝图，每个有 `name`、`size`（`[x, y, z]`）、`source` 和 `description`；读不了的那个给出 `unreadable` 和原因。
+- **`blueprint_info {name, x?, y?, z?, rotation?}`**：决定建不建之前看的数字：尺寸、方块数、需要的材料和身上已有的（`materials[].need/have/missing`）、缺的能不能拿到、大概要建多久（`supply`）、放不上去会被跳过的方块，以及悬空的方块。给了坐标（和 `rotation`：0、90、180、270）时，只算那个位置上还没建好的部分。要在世界里。
+- **`find_build_site {name, radius? = 24, rotation? = 0}`**：玩家附近最平整、最空的一块地，`{x, y, z}`，就是建造的原点。要在世界里。
+- **`build_status {name}`**：在这个世界里开工过的蓝图建到了多少，哪里不对。
+
+#### 蓝图：权限 `blueprints`
+
+**`put_blueprint {name, format, data, overwrite? = false}`**：把一个蓝图文件放进游戏目录的 `cogito/blueprints`，之后 Cogito 的规划层和 `buildBlueprint` 都能按名字找到它。它会改变状态：和 `set_goal` 一样，开始了就做完（§4.1）。
+
+- `name`：1 到 64 个字符，只能是任何语言的字母、数字、`_` 和 `-`，不能有空格、点和斜杠，因为它会成为文件名。
+- `format`：`nbt`（游戏自己的结构文件，Cogito 自己读，不经过 Baritone，能用就用它）、`litematic`、`schem`、`schematic`（这三种靠 Baritone 读，它会拒绝一些格式版本：实测 26.1.2 附带的 Baritone 拒绝 Litematica 第 6 版文件，报"too old"）或 `txt`（Cogito 的调色盘加逐层文字，见 README）。
+- `data`：文件内容的标准 base64，可以带换行。解码后最多 3,000,000 字节，这样连同其他内容放得进 Cogito 4 MiB 的接收上限（§2.3）。更大的建筑请拆成几份蓝图，共用同一个原点。
+- `overwrite`：已经有同名（不分大小写、不论格式）的蓝图，或者名字和内置蓝图相同时，只有它为 `true` 才替换，否则报 `name_taken`。替换时，同名的其他格式的文件一起删掉，只留下这一个。
+
+文件要先完整读一遍才放进文件夹，读不了的什么都不留：
+
+- 不是合法的 base64 报 `bad_argument`；格式不对、不是 gzip 压缩的 NBT、读不出来，或者里面一个方块都没有，报 `bad_blueprint`；文件太大、解压后超过 256 MiB，或者尺寸超过 800 万格，报 `too_big`；名字被占用报 `name_taken`；读 `litematic`、`schem`、`schematic` 时没有 Baritone 报 `needs_baritone`。
+- 调色盘里有这个游戏没有的方块 id（没装的 mod，或者别的 Minecraft 版本里的名字）时不拒绝，而是列在 `unknown_blocks` 里，那些格子建造时留空。服务端应当把它告诉生成蓝图的模型，换成这个游戏有的方块再发一次。`initialize` 结果里的 `minecraft` 是游戏版本，生成蓝图时按它选方块名。MCEdit 的 `.schematic` 用数字编号方块，没有名字可查。
+- Cogito 不做数据版本转换：旧版本的方块名（比如 1.20.3 以前的 `minecraft:grass`）在新版本里会出现在 `unknown_blocks` 里。
+
+结果的 `structuredContent`：
+
+```json
+{"saved": "cogito/blueprints/palace_main.nbt", "name": "palace_main", "size": [41, 28, 35], "blocks": 9120, "replaced": false,
+ "unknown_blocks": ["create:brass_block"], "unknown_means": "…", "next": "blueprint_info gives the materials, …"}
+```
+
+- `blocks` 是要放的方块数（不算空气，也不算 `unknown_blocks` 的格子）。没有 `unknown_blocks` 时这两个字段不出现。
+- 它不算材料：算缺的材料怎么拿要十秒左右，而这个调用开始了就不能停。材料、缺什么、能不能拿到、工期、悬空和放不上去的方块，都用 `blueprint_info` 查（要在世界里）。
+- 建造用 `set_goal`：在 `text` 里写明按哪个蓝图建在哪里，让 Cogito 自己规划；或者自己给出 `steps`，`run` 里调用 `buildBlueprint {name, x, y, z, rotation}`（蓝图最底层放在 `y`），需要时先用 `find_build_site` 找原点。大建筑分几份蓝图时，按地基、主体、装饰的顺序下几个目标。
 
 #### v1 不开放的工具
 
@@ -424,13 +459,16 @@ Cogito 自己的错误码在 JSON-RPC 保留段（−32768 到 −32000）之外
 
 权限由玩家在 Cogito 的链路设置里打开，服务端无法自行提升：
 
-- `observe`（总是有）：状态、计划、事件、截图。
+- `observe`（总是有）：状态、计划、事件、截图，以及蓝图的只读查询。
 - `goals`（默认开）：下达、修改和取消目标，以及 `cogito/notify`。
+- `blueprints`（默认开，设置里的"允许传入蓝图"）：用 `put_blueprint` 往这个游戏目录的 `cogito/blueprints` 放蓝图文件。只能写进这一个文件夹；同名的蓝图只有带 `overwrite: true` 才会被替换。
 - `chat`（默认关，设置里的"分享聊天"）：发 `chat` 事件，`get_events` 和 `get_state` 里也带聊天。关掉时这些都没有；但截图拍的是屏幕上的一切，聊天框也在里面。
 
 玩家每次保存链路设置，Cogito 都以 `4000` 关闭当前连接并马上重连，新的 `scopes`、`events` 和工具在新的 `initialize` 里给出。
 
-以后的版本会增加直接操作（游戏内 computer use）、蓝图、记忆等权限。
+以后的版本会增加直接操作（游戏内 computer use）、记忆等权限。
+
+新权限和新工具不改变协议主版本：服务端按 `initialize` 结果里的 `scopes` 和每次连上后的 `tools/list` 判断能用什么。老版本的 Cogito 没有 `blueprints` 权限，也没有蓝图工具。
 
 ### 6.2 不随服务端改变的规则
 

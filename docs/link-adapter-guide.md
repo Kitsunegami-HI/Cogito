@@ -763,6 +763,21 @@ python -X utf8 cogito_link.py
 
 `replace` 模式会取消所有非玩家的目标，`steps`（服务端自带计划）和 `executor` 属于高级用法，默认不交给 LLM。
 
+#### 蓝图
+
+新版本的 Cogito 还有蓝图工具：`observe` 下的 `list_blueprints`、`blueprint_info`、`find_build_site`、`build_status`，以及 `blueprints` 权限下的 `put_blueprint`（协议 §4.3 的"蓝图"两节）。它们适合 agent 自己能生成蓝图文件的情况，比如用一个出 `.nbt`/`.litematic` 的建筑生成 skill：
+
+1. 模型在服务端生成蓝图（按 `initialize` 结果里的 `minecraft` 选版本和方块名），默认用 `.nbt`。`.litematic` 要靠 Baritone 读，新版本 Minecraft 附带的 Baritone 不认 Litematica 第 6 版文件。
+2. **文件内容不要经过 LLM**：base64 几十上百 KB，交给模型既贵又容易被改坏。给 LLM 的工具只收文件路径或生成器产物的标识，由适配层读文件、编码、调用 `put_blueprint`：
+
+| LLM 工具 | Cogito 工具 | 参数映射 | 说明 |
+|---|---|---|---|
+| `mc_put_blueprint` | `put_blueprint` | `path` → 适配层读文件，按扩展名填 `format`，base64 编码填 `data`；`name`、`overwrite` → 同名 | 路径只允许服务端自己的输出目录 |
+| `mc_blueprint_info` | `blueprint_info` | `name`，可选 `x`、`y`、`z`、`rotation` | 先看材料和工期再决定建不建 |
+
+3. 把结果里的 `unknown_blocks` 交给模型：有的话，换成游戏里有的方块重新生成，再用 `overwrite: true` 发一次。然后用 `blueprint_info` 看材料和工期（`put_blueprint` 本身不算材料）。
+4. 用 `mc_set_goal` 下目标，在文字里写明"按蓝图 palace_main 建在 x y z"；大建筑拆成几份蓝图、共用一个原点，分几个目标建。
+
 ### 3.2 工具定义（OpenAI 函数调用格式）
 
 ```python
@@ -1511,6 +1526,8 @@ Link stopped: <原因>                            ← 停止，直到玩家保�
 | 现象 | 原因 |
 |---|---|
 | 只有只读工具、`set_goal` 不在 `tools/list` 里、`notify` 没反应 | 玩家关了"允许下达目标"（`scopes` 里没有 `goals`） |
+| `put_blueprint` 不在 `tools/list` 里 | 玩家关了"允许传入蓝图"（`scopes` 里没有 `blueprints`），或者 Cogito 版本太旧 |
+| `put_blueprint` 成功了，但建出来缺东西 | 看结果里的 `unknown_blocks`：这个游戏没有那些方块（没装 mod，或者方块名属于别的版本） |
 | `set_goal` 返回 `waiting_for: control`，一直不动 | 正常：要等玩家按 F8 交出控制权。事件里是 `goal_state` 的 `waiting_for_control` |
 | `interrupt` 被拒，`person_goal` | 玩家本人的目标在当前世界里正在做或在等（见本文附录 §8.6） |
 | `setup_problem` | Cogito 的规划或执行模型没配好，请玩家按 F9 配置 |

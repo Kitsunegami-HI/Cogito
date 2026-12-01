@@ -75,6 +75,8 @@
   "cogito.link.cert.tip": "For a server with a self-made certificate: its SHA-256 fingerprint. With one set, only that certificate is trusted; empty, the usual certificate authorities are.",
   "cogito.link.goals": "Allow goals",
   "cogito.link.goals.tip": "Off: the server can only watch; it cannot give, change or cancel goals, or show you notices. It can never cancel, change or set aside a goal you gave with !ai.",
+  "cogito.link.blueprints": "Accept blueprints",
+  "cogito.link.blueprints.tip": "The server may put blueprint files (.nbt, .litematic, .schem, .txt) into this game folder's cogito/blueprints, and can write nowhere else. A blueprint of the same name is replaced only when it asks for that.",
   "cogito.link.share_chat": "Share chat",
   "cogito.link.share_chat.tip": "Sends other players' chat to the server too, as events and in the state it reads. Off by default. Either way, a screenshot shows what is on the screen, chat included.",
   "cogito.link.instance": "This game folder's instance id: %s",

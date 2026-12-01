@@ -13,7 +13,7 @@ import org.gradle.api.artifacts.transform.TransformParameters
 def repoDir = buildscript.sourceFile.parentFile.parentFile
 def shared = new Properties()
 new File(repoDir, 'gradle.properties').withInputStream { shared.load(it) }
-['mod_id', 'mod_name', 'mod_license', 'mod_version', 'mod_group_id',
+['mod_id', 'mod_name', 'mod_license', 'mod_version', 'mod_group_id', 'baritone_bundled',
  'anthropic_java_version', 'openai_java_version', 'google_genai_version'].each { key ->
     if (!project.hasProperty(key)) {
         project.ext.set(key, shared.getProperty(key))
@@ -34,13 +34,14 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(java_version as int)
 
 repositories {
     mavenCentral()
+    // Baritone comes from libs/ as cabaletta:<jar name>:<version>, a coordinate jar-in-jar can record.
+    flatDir {
+        dirs new File(repoDir, 'libs')
+    }
     if (project.plugins.hasPlugin('net.neoforged.moddev.legacyforge')) {
         maven {
             name = 'SpongePowered'
             url = 'https://repo.spongepowered.org/repository/maven-public/'
-        }
-        flatDir {
-            dirs new File(repoDir, 'libs')
         }
         if (project.hasProperty('testBuiltJar') && !project.hasProperty('releaseTest')) {
             flatDir {
@@ -145,7 +146,9 @@ abstract class AddModuleName implements TransformAction<TransformParameters.None
         try {
             def entry = zip.getEntry('META-INF/MANIFEST.MF')
             String manifest = entry == null ? '' : zip.getInputStream(entry).getText('UTF-8')
-            named = zip.getEntry('module-info.class') != null || manifest.contains('Automatic-Module-Name:')
+            // A mod jar (Baritone) is loaded as a mod, not as a library, so it needs no module name and stays unmodified.
+            named = zip.getEntry('META-INF/neoforge.mods.toml') != null || zip.getEntry('META-INF/mods.toml') != null
+                    || zip.getEntry('module-info.class') != null || manifest.contains('Automatic-Module-Name:')
                     || zip.entries().toList().any { it.name ==~ /META-INF\/versions\/\d+\/module-info\.class/ }
         } finally {
             zip.close()
@@ -276,20 +279,35 @@ dependencies {
         }
     }
 
-    // Baritone is optional at runtime and LGPL-licensed, so it stays a separate mod jar.
+    // Baritone is LGPL-licensed and Cogito works without it (goto walks straight, no collectBlock).
+    // With baritone_bundled=true the unmodified Baritone jar rides inside Cogito's jar (jar-in-jar). A player's own copy
+    // in the mods folder has the same mod id, and the loader's jar-in-jar selection (NeoForge, and Forge 47's) uses the player's copy and skips
+    // the bundled one, so the two never clash.
+    def baritoneMatch = (baritone_jar =~ /^(.+)-(\d[\w.+-]*)\.jar$/)
+    def baritoneDep = baritoneMatch.matches()
+            ? [group: 'cabaletta', name: baritoneMatch[0][1], version: baritoneMatch[0][2]]
+            : [group: 'cabaletta', name: baritone_jar.replaceFirst(/\.jar$/, ''), version: '1.0']
+    def baritoneBundled = project.findProperty('baritone_bundled') == 'true'
+    if (baritoneBundled) {
+        dependencies.add('jarJar', baritoneDep)
+        tasks.named('jar', Jar) {
+            into('META-INF/baritone') {
+                from(new File(repoDir, 'libs/baritone-LICENSE.txt')) { rename { 'LICENSE.txt' } }
+                from(new File(repoDir, 'libs/README.md')) { rename { 'NOTICE.md' } }
+            }
+        }
+    }
+    // A run of the built jar takes the bundled Baritone from it, as an installed copy does.
+    def baritoneAtRuntime = !releaseTest && !(testBuiltJar && baritoneBundled)
     if (isLegacyForge) {
-        def baritoneMatch = (baritone_jar =~ /^(.+)-(\d[\w.+-]*)\.jar$/)
-        def baritoneDep = baritoneMatch.matches()
-                ? [group: 'cabaletta', name: baritoneMatch[0][1], version: baritoneMatch[0][2]]
-                : [group: 'cabaletta', name: baritone_jar.replaceFirst(/\.jar$/, ''), version: '1.0']
         dependencies.add(modCompileOnlyCfg, baritoneDep)
-        if (!releaseTest) {
+        if (baritoneAtRuntime) {
             dependencies.add(modLocalRuntime.name, baritoneDep)
         }
     } else {
         def baritone = new File(repoDir, "libs/${baritone_jar}")
         compileOnly files(baritone)
-        if (!releaseTest) {
+        if (baritoneAtRuntime) {
             localRuntime files(baritone)
         }
     }

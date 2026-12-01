@@ -578,4 +578,4 @@ usage <声明 id> <只读动作> [参数 JSON]
 
 Cogito 以 [MIT 许可](LICENSE) 发布。
 
-`libs/` 里的 Baritone 是 [cabaletta/baritone](https://github.com/cabaletta/baritone)，以 LGPL-3.0 许可原样附带，见 [libs/README.md](libs/README.md)。三个版本的 jar 都把它原样放在 `META-INF/jarjar/` 里，许可全文和出处说明放在 `META-INF/baritone/`；玩家在 `mods` 里放一份自己的 Baritone 就能替换它。打包进 jar 的三家模型 SDK 及其 44 个依赖各自保留原来的许可，主要是 Apache-2.0，也有 MIT 和 BSD-3-Clause。其中 28 个 jar 里没有附带许可文件，正式发布 jar 之前要补一份第三方许可清单。
+`libs/` 里的 Baritone 是 [cabaletta/baritone](https://github.com/cabaletta/baritone)，以 LGPL-3.0 许可原样附带，见 [libs/README.md](libs/README.md)。三个版本的 jar 都把它原样放在 `META-INF/jarjar/` 里，LGPL-3.0 与它所依据的 GPL-3.0 全文以及出处说明放在 `META-INF/baritone/`；玩家在 `mods` 里放一份自己的 Baritone 就能替换它。打包进 jar 的三家模型 SDK 及其 44 个依赖各自保留原来的许可，主要是 Apache-2.0，也有 MIT 和 BSD-3-Clause。其中 28 个 jar 里没有附带许可文件，正式发布 jar 之前要补一份第三方许可清单。

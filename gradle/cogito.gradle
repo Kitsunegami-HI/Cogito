@@ -293,6 +293,8 @@ dependencies {
         tasks.named('jar', Jar) {
             into('META-INF/baritone') {
                 from(new File(repoDir, 'libs/baritone-LICENSE.txt')) { rename { 'LICENSE.txt' } }
+                // The LGPL builds on the GPL, so its full text goes along too.
+                from(new File(repoDir, 'libs/gpl-3.0.txt')) { rename { 'GPL-3.0.txt' } }
                 from(new File(repoDir, 'libs/README.md')) { rename { 'NOTICE.md' } }
             }
         }

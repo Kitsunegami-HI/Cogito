@@ -1,31 +1,210 @@
+<div align="center">
+
 ![Cogito · 我思故游](docs/images/banner.png)
 
-# Cogito（原型）
+# Cogito
 
-*An AI that plays Minecraft through a real client: plans, skills, reflexes and vision, with the person able to take back control at any time. NeoForge 26.1.2, NeoForge 1.21.1 and Forge 1.20.1, client only.*
+<p><em>Ergo Ludo — 我思，故我游。</em></p>
 
-把一个真实的 Minecraft 客户端交给 AI 操作。适用于 NeoForge 26.1.2、NeoForge 1.21.1 和 Forge 1.20.1，只需装在客户端。
+<p>把一个真实的 Minecraft 客户端交给 AI 操作——看得见画面、会规划建造、能本能求生，你随时按 <strong>F8</strong> 拿回控制权。</p>
 
-名字取自“我思故我在”（cogito, ergo sum），和编程法术的 [Logos](https://github.com/MagicFoxDemon/MinecraftLogosMod) 是一对：Logos 是写成法术的言语，Cogito 是会思考、会动手的玩家。0.2.0 及以前叫 AI Player，见[改名](#改名)。
+<p><em>An AI that plays Minecraft through a real client: plans, skills, reflexes and vision, with the person able to take back control at any time. NeoForge 26.1.2, NeoForge 1.21.1 and Forge 1.20.1, client only.</em></p>
 
-- **真人随时能接管**：AI 控制时，真实键鼠被屏蔽，只有 F8 有效。真人可以一直看屏幕。
-- **Mineflayer 式接口**：大部分操作走真实按键。合成、背包、箱子、交易都打开真实界面，光标逐格移动。
+[![Releases](https://img.shields.io/badge/Download-GitHub%20Releases-10B981?style=flat-square)](https://github.com/Kitsunegami-HI/Cogito/releases)
+![Minecraft](https://img.shields.io/badge/Minecraft-26.1.2%20%7C%201.21.1%20%7C%201.20.1-6366F1?style=flat-square)
+![Side](https://img.shields.io/badge/Side-Client%20Only-0EA5E9?style=flat-square)
+![License](https://img.shields.io/badge/License-MIT-64748B?style=flat-square)
+
+[这是什么](#这是什么) · [下载与安装](#下载与安装) · [配置模型](#配置模型) · [怎么玩](#怎么玩) · [连接外部 AI](#连接外部-ai) · [常用设置](#常用设置) · [技术细节与开发](#技术细节与开发)
+
+</div>
+
+---
+
+## 这是什么
+
+Cogito 是一个**纯客户端模组**（只需装在客户端，服务器不用装），把真实的 Minecraft 客户端交给 AI 操作。适用于 **NeoForge 26.1.2**、**NeoForge 1.21.1** 和 **Forge 1.20.1**。
+
+名字取自「我思故我在」（*Cogito, ergo sum*），在这里化为「我思，故我游」（*Ergo Ludo*），和编程法术模组 [Logos](https://github.com/MagicFoxDemon/MinecraftLogosMod) 成对：Logos 是写成法术的言语，Cogito 是会思考、会动手的玩家。0.2.0 及以前叫 AI Player，见[从旧版本（AI Player）升级](#从旧版本ai-player升级)。
+
+- **真人随时能接管**：AI 控制时，真实键鼠被屏蔽，只有 **F8** 有效；真人可以一直看屏幕并随时按 F8 拿回控制权。
+- **真实键鼠与界面操作**：大部分操作走真实按键；合成、背包、箱子、交易都打开真实界面，光标逐格移动。
 - **游戏内 computer use**：接口没有定义的东西，AI 可以看屏幕、移动光标、点击和打字。
-- **物品使用声明**：mod 可以直接写说明和动作，告诉 AI 物品或方块怎么用。
-- **分层 Agent**：规划层、校验层和可替换的执行层。外部 AI 可以通过 MCP 下达短期或长期目标。
-- **不用模型的技能**：`obtain minecraft:iron_pickaxe` 一条调用就能从空手一路做到铁镐，中间不调用模型。
-- **蓝图建造**：规划层读取游戏目录里的蓝图，或者自己按调色板分层设计。看过材料和耗时的统计后自己决定建不建，之后的收集和建造都由代码完成。
-- **不靠模型的反应层**：反击、逃跑、进食、上浮换气、爬出岩浆、自动重生。
-- **看得见**：规划和执行都会收到游戏画面，不用模型主动要求。
-- **可选的数据集模块**：AI 玩的时候把 VLA 训练数据传到对象存储。它是单独的 mod，不在这个仓库里，见[训练数据](#训练数据)。
+- **看得见画面**：规划和执行都会直接收到游戏画面，不用模型主动要求。
+- **不用模型的技能与蓝图建造**：`obtain minecraft:iron_pickaxe` 一条调用就能从空手一路做到铁镐；蓝图建造会先统计材料与耗时，决定开工后由代码收集并逐块建造。
+- **不靠模型的反应层**：遇险反击、逃跑、进食、水下上浮换气、爬出岩浆、自动重生。
+- **支持其他 mod 的物品使用声明**：mod 可以直接写说明和动作，告诉 AI 物品或方块怎么用。
+- **连接外部 AI**：支持本机 MCP 接入，也可通过长连「链路」接入 AstrBot（[astrbot_plugin_cogito](https://github.com/Kitsunegami-HI/astrbot_plugin_cogito)）或其他 agent 服务器。
+- **可选的数据集模块**：AI 玩的时候把 VLA 训练数据传到对象存储。它是单独的 mod，不在这个仓库里，见[接入 VLA 与训练数据](#接入-vla-与训练数据)。
 
 ![AI 正在合成](docs/images/craft.png)
 
-## 安装
+## 下载与安装
 
-1. 构建对应版本的 jar 放进 `mods`：26.1.2 是 `build/libs/cogito-0.3.0.jar`，1.21.1 是 `versions/1.21.1/build/libs/cogito-0.3.0+mc1.21.1.jar`，1.20.1（Forge）是 `versions/1.20.1/build/libs/cogito-0.3.0+mc1.20.1-forge.jar`。jar 约 116MB，几乎全是三家的 SDK：OpenAI 的约 75MB，Anthropic 的约 39MB，Gemini 的连同 Google 的依赖约 12MB。
-2. jar 里已经带了对应版本的 Baritone（jar in jar，原样未改），不用另装：26.1.2 带 1.18.0，1.21.1 带 1.11.3，1.20.1 带 1.10.5。自己在 `mods` 里放了 Baritone 也没关系：两份的 mod id 相同，加载器会用 `mods` 里的那份、跳过自带的，不论哪份版本新，所以想换别的版本，直接放进 `mods` 就行。没有 Baritone 时 `goto` 只能直线走，`collectBlock` 不可用。
-3. 在游戏里按 F9（或者模组列表里 Cogito 的“配置”按钮）打开模型设置，选提供商、填密钥。见下面的[模型提供商](#模型提供商)。
+### 1. 下载编译好的版本
+
+前往 [**GitHub Releases**](https://github.com/Kitsunegami-HI/Cogito/releases)，按你的 Minecraft 版本和加载器下载对应的 jar：
+
+| Minecraft 版本 | 加载器 | 下载文件名 |
+| --- | --- | --- |
+| `26.1.2` | NeoForge | `cogito-0.3.0.jar` |
+| `1.21.1` | NeoForge | `cogito-0.3.0+mc1.21.1.jar` |
+| `1.20.1` | Forge | `cogito-0.3.0+mc1.20.1-forge.jar` |
+
+### 2. 放入 `mods` 文件夹
+
+把下载好的本体 jar 放进游戏目录的 `mods` 文件夹即可（无需装在服务端）。启动游戏后，按 **F9** 配置模型即可开始使用。
+
+### 安装说明
+
+- **已内置 Baritone，不用另装**：三个版本的 jar 里都已经原样内嵌了对应版本的 Baritone（26.1.2 带 `1.18.0`，1.21.1 带 `1.11.3`，1.20.1 带 `1.10.5`）。如果你想用自己放进 `mods` 的 Baritone，完全没关系：两份的 mod id 相同，加载器会自动使用 `mods` 里的那份、跳过自带的，无论版本新旧都不会冲突。没有 Baritone 时 `goto` 只能直线走，`collectBlock` 不可用。
+- **关于文件大小**：本体 jar 约 116 MB，几乎全部是内置的三家模型官方 SDK（OpenAI 约 75 MB、Anthropic 约 39 MB、Gemini 连同 Google 依赖约 12 MB），不需要玩家额外安装前置库。
+- **`cogito-api` 不用装**：如果 Release 里附带了 `cogito-api` jar，那是给其他 mod 编译用的，玩家不需要放进 `mods`。
+- **从源码自行构建**：见后文[从源码构建与多版本开发](#从源码构建与多版本开发)。
+
+## 配置模型
+
+进入游戏后按 **F9**（或者在模组列表里点击 Cogito 的「配置」按钮），打开模型设置界面。
+
+Cogito 由**规划层**和**执行层**协作：两层可以各自选一个提供商、一个模型和思考强度——例如规划层用推理能力更强的模型，执行层用更便宜、支持看图的模型。
+
+### 支持的提供商
+
+每类都直接走厂商自己的 Java SDK，同一类也可以添加多个（比如两个不同的 OpenAI 兼容服务器）：
+
+| 类型 | SDK | 能接什么 |
+| --- | --- | --- |
+| Anthropic | `com.anthropic:anthropic-java` | Claude。自适应思考、思考强度、结构化输出、提示缓存都用上了 |
+| OpenAI 兼容 | `com.openai:openai-java`（Chat Completions） | OpenAI，以及所有兼容它接口的服务：中转、Ollama、LM Studio、vLLM、其他厂商的兼容接口。填接口地址即可 |
+| Gemini | `com.google.genai:google-genai` | Google Gemini。思考摘要和思考签名会原样传回 |
+
+### 在设置界面填写并测试
+
+1. 上半部分选择**规划层**和**执行层**各自使用的提供商、模型名和思考强度。
+2. 下半部分编辑每个提供商：名称、接口地址、密钥、密钥环境变量、是否发送图片、价格。
+3. 点击**测试连接**：界面会列出这个密钥能用的模型，并让用到该提供商的那一层模型回一个词。
+4. 点击**保存**写入配置。如果真人发 `!ai` 时缺密钥或模型，目标不会开始，游戏会直接弹出这个界面并提示缺什么。
+
+### 密钥存放与查找顺序
+
+密钥存放参考了 Logos 书灵：**不放在游戏目录里，也不从游戏目录读**。设置和密钥都保存在用户自己的设置目录（Windows 是 `%APPDATA%\cogito\llm.json`，macOS 是 `~/Library/Application Support/cogito`，Linux 是 `~/.config/cogito`），所以打包分享整个游戏实例时不会带上你的密钥。
+
+- 可用 JVM 参数 `-Dcogito.settingsDir` 修改保存位置（开发运行用的是 `AIplayer/dev-settings`）。
+- 密钥在界面上显示为星号，保存后只显示最后 4 位，日志里也不出现。
+- 密钥按以下顺序查找：
+  1. 界面里存的密钥
+  2. 提供商填的「密钥环境变量」
+  3. 只有接口地址留空（即厂商官方接口）时，才读厂商常用的环境变量：`ANTHROPIC_API_KEY`、`OPENAI_API_KEY`、`GEMINI_API_KEY` 或 `GOOGLE_API_KEY`（这样 OpenAI 的密钥不会被发到别人的服务器上）。
+- 指向本地服务器或中转的提供商可以不填密钥，不管它用哪家的接口格式；只有官方地址必须填。
+
+### 兼容性与花费控制
+
+- **兼容不同的服务器**：思考强度、结构化输出这类可选参数，如果服务器或模型返回 400 并点名拒绝，就去掉这一项重试一次，并对这个模型记住。「默认」这一档完全不发思考参数。规划层的答案除了用接口的结构化输出，也在提示里写明了格式；服务器忽略结构化输出、把 JSON 包在代码块或句子里时也能取出来。如果用的模型不支持看图，关掉「发送图片」，图的位置会换成一句文字说明。
+- **价格与花费上限**：价格用于估算花费上限，单位是美元/百万 token。Claude 模型留空时使用内置价格；其他模型留空时按偏高的 $2 / $10 估算，确保上限能及时把失控的目标停下来。免费的本地服务器填 `0`；如果不想要上限，把 `<游戏目录>/cogito/config.json` 里的 `maxGoalCostUsd` 和 `maxLongGoalCostUsd` 设为 `0`。
+- **旧版本配置迁移**：旧版本从 `config.json` 的 `plannerModel`、`executorModel`、`plannerEffort`、`executorEffort` 读模型，第一次打开设置界面时会沿用这些值，之后以设置界面为准。旧版本读的 `<游戏目录>/aiplayer/.env` 不再读取（改名后它会随文件夹搬到 `cogito/` 下），日志会提醒删掉它。
+
+## 怎么玩
+
+进入世界后，在聊天框用 `!ai` 给 AI 下达目标，然后按 **F8** 把控制权交给它：
+
+| 操作 | 效果 |
+| --- | --- |
+| 按 **F8** | 在真人和 AI 之间切换控制权。可在原版按键设置里改绑定 |
+| 按 **F9** | 打开模型设置（以及「链路设置…」）。只有真人控制时有效；AI 控制时会被拦下，不让 AI 碰到密钥 |
+| 聊天框输入 `!ai 目标` | 设定短期目标并交给 AI。这条消息不会发到服务器 |
+| 聊天框输入 `!ai long 目标` | 设定长期目标 |
+| 聊天框输入 `!ai stop` | 取消当前目标和队列 |
+
+**控制权规则**：真人按 **F8** 拿回控制权后，AI 和外部程序都不能抢回来，只有真人能再交出去，重启游戏后也一样。运行中的步骤会暂停，交还控制权后重新开始这一步。AI 控制时按键绑定界面打不开，聊天里发出的 `!ai` 也不算数：这时真人的键盘被屏蔽，这些只可能来自 AI。
+
+### 短期目标与长期目标
+
+| | 短期目标（`!ai 目标`） | 长期目标（`!ai long 目标`） |
+| --- | --- | --- |
+| 什么情况算放弃 | 累计重新规划超过 `maxReplans` | 只有连续失败、又一步都没做成才算；走完一轮计划，或者失败前做成了哪怕一步，都会清零。原地打转由花费上限兜底 |
+| 花费上限（填 0 不限） | `maxGoalCostUsd`（默认 $1） | `maxLongGoalCostUsd`（默认 $10） |
+| 规划方式 | 能看多远规划多远 | 明确要求每次只规划下一个里程碑 |
+| 排队时 | 按顺序 | 在步骤之间让路给排队的短期目标；你自己用 `!ai` 下的长期目标只给你自己的短期目标让路 |
+
+目标按存档和服务器保存在 `cogito/worlds/<世界>/goals.json`，每次变化都会写盘。崩溃、重启、被踢、换世界都不会丢，回到这个世界时自动继续，但仍然要真人按 **F8** 交出控制权才会开始动。
+
+### 让 AI 照蓝图盖房子
+
+把下载来的 `.litematic`、`.schem`、`.schematic`、`.nbt` 或手写 `.txt` 蓝图放进 `<游戏目录>/cogito/blueprints/`，直接让 AI 去建即可；游戏内也自带 `small_cabin` 和 `dirt_shelter` 两个内置蓝图，也可以让 AI 自己现场设计一座写进蓝图再建。详细格式与建造机制见[蓝图系统](#蓝图系统)。
+
+![从空背包开始，由规划层决定并建成的小屋](docs/images/cabin.png)
+
+## 连接外部 AI
+
+人格和长期关系留在外部，Cogito 只管玩游戏。
+
+### 连接 AstrBot 或其他 Agent 服务器（链路）
+
+MCP 要求 agent 跑在同一台电脑上，而且只能由 agent 主动来问。**链路**反过来：Cogito 主动连到 agent 那边的 WebSocket 服务器，连接一直保持。目标结束时 Cogito 主动发出汇报，服务端可以用它唤醒 agent；服务端也可以随时查状态、下目标、追加说明、取截图。家里的电脑没有公网 IP 也能用。
+
+在游戏里按 **F9** 打开模型设置，点**链路设置…**，填服务器地址和令牌，打开**连接**。地址和令牌和模型密钥一样存在用户设置目录里，不在游戏目录里。
+
+- **权限由你决定**：默认允许服务器查看状态和截图、下达目标；「分享聊天」默认关闭。截图拍的是屏幕上的一切，聊天框也在里面。
+- **保护真人目标与控制权**：你自己用 `!ai` 下的目标，服务器不能取消、修改，也不能挤到后面。通过链路下达的目标，仍然要你按 **F8** 把控制权交出去才开始动。
+- **跨世界与断点续传**：不在世界里时下达的目标会存下来，由你之后进入的第一个世界接手；存在别的世界里的目标，等你回到那个世界再继续。汇报会保留到服务器确认收到为止，断线、重启游戏都不会丢。
+- **状态提示**：链路打开时，屏幕右上角一直显示它的状态；服务器刚取过截图时会标出来。
+
+要接到 AstrBot，直接安装 [**astrbot_plugin_cogito**](https://github.com/Kitsunegami-HI/astrbot_plugin_cogito) 插件。协议见 [docs/link-protocol.md](docs/link-protocol.md)，给自己的 agent 框架写服务端时看 [docs/link-adapter-guide.md](docs/link-adapter-guide.md)，[scripts/link_reference_server.py](scripts/link_reference_server.py) 是一个最小的参考服务端。
+
+### 让本机外部 AI 接入（MCP）
+
+mod 启动后在 `http://127.0.0.1:25599/mcp` 提供 MCP 服务（Streamable HTTP）。令牌在 `<游戏目录>/cogito/mcp_token.txt`。
+
+- 默认只有这台电脑能连。WSL2、虚拟机或别的电脑上的客户端要连，把 `config.json` 的 `mcpHost` 改成 `0.0.0.0`（或这台电脑的某个地址）。这是明文 HTTP，令牌和所有调用在网络上都不加密，启动时日志会提醒一次。
+- 把 `mcp_token.txt` 清空就不要求令牌，任何连得上的程序都能操作游戏，日志同样会提醒。删掉这个文件会生成新令牌。
+
+```bash
+claude mcp add --transport http minecraft http://127.0.0.1:25599/mcp --header "Authorization: Bearer 你的令牌"
+```
+
+外部 AI 通常只需要 `set_goal`、`get_status`、`get_state`、`get_plan`、`get_events`、`get_screenshot` 和 `cancel`。`set_goal` 可以带一个自己选的 `ref`，同一个 `ref` 重发不会建第二个目标；`get_goal` 按 id 或 `ref` 查一个目标，包括最近 7 天已经结束的；`amend_goal` 给目标追加说明。想亲自操作时也可以用 `api`、`screen`、`usage`、`memory`，不过 Agent 执行目标期间，会动到身体的调用都会被拒绝。`chat` 和 `whisper` 例外，所以外部 AI 的人格可以一边让 Agent 干活一边说话。
+
+## 常用设置
+
+`<游戏目录>/cogito/config.json`（模型和密钥不在这里，见[配置模型](#配置模型)）：
+
+| 字段 | 默认 | 说明 |
+| --- | --- | --- |
+| `executor` | `llm` | `llm`、`vla` 或 `scripted` |
+| `vlaEndpoint` | 空 | VLA 模型的 HTTP 地址 |
+| `allowMenus` | `false` | 允许 AI 操作世界之外的菜单。存档列表能删存档，所以默认关闭 |
+| `allowExternalTakeover` | `false` | 允许 MCP 客户端把控制权交给 AI |
+| `allowCommands` | `false` | 允许 AI 发 `/` 命令和编辑命令方块。私信除外 |
+| `reflexes` | `true` | 反应层的总开关 |
+| `legitMiningOnServers` | `true` | 在服务器上只挖看得见的矿，看不见就去矿层挖隧道找，不从区块数据直接定位。单人世界不受影响 |
+| `planWithScreenshot` | `true` | 规划时附带当前画面 |
+| `stepWithScreenshot` | `true` | 每步开始时附带当前画面 |
+| `screenshotAfterActions` | `true` | 每轮动作之后附带新画面 |
+| `autoScreenshotEdge` | `768` | 自动附带画面的长边 |
+| `screenshotMaxEdge` | `1280` | 模型主动要截图时的长边 |
+| `maxTurnsPerStep` / `maxReplans` | `30` / `6` | 单步和重新规划的上限 |
+| `maxGoalCostUsd` / `maxLongGoalCostUsd` | `1.0` / `10.0` | 单个目标的估算花费上限，超出就停止；0 或负数表示不限 |
+| `mcpPort` / `mcpEnabled` | `25599` / `true` | MCP 服务 |
+| `mcpHost` | `127.0.0.1` | MCP 服务监听的地址；`0.0.0.0` 让别的电脑也能连（明文 HTTP） |
+
+## 从旧版本（AI Player）升级
+
+0.2.0 及以前叫 AI Player，0.3.0 起叫 Cogito。mod id 从 `aiplayer` 改成 `cogito`，Java 包从 `dev.aiplayer` 改成 `dev.cogito`，给其他 mod 编译用的是 `cogito-api` jar。
+
+- **旧数据自动搬家**：第一次启动时，游戏目录里的 `aiplayer/`（配置、记忆、目标、记录）搬成 `cogito/`，用户设置目录里的 `aiplayer`（模型设置和密钥）也搬成 `cogito`。只在新文件夹还不存在时搬，搬的是原文件夹，不复制。
+- **按键要重新绑定一次**：按键的名字变了，改过的 F8、F9 会回到默认。
+- **旧 jar 要删掉**：`aiplayer-*.jar` 和 `cogito-*.jar` 不能同时放在 `mods` 里，否则会有两个 AI 同时运行。
+- **其他 mod 不用改**：物品使用声明的格式和 `ai_usage` 文件夹名没变，Logos 的声明照常加载。
+
+---
+
+## 技术细节与开发
+
+下面面向 mod 开发者、研究者以及想了解内部机制的用户，完整说明源码构建、架构分层、技能、蓝图、反应层、mod 接口、VLA 接入与实测记录。
+
+### 从源码构建与多版本开发
+
+构建对应版本的 jar 会输出到：26.1.2 为 `build/libs/cogito-0.3.0.jar`，1.21.1 为 `versions/1.21.1/build/libs/cogito-0.3.0+mc1.21.1.jar`，1.20.1（Forge）为 `versions/1.20.1/build/libs/cogito-0.3.0+mc1.20.1-forge.jar`。jar 约 116MB，几乎全是三家的 SDK：OpenAI 的约 75MB，Anthropic 的约 39MB，Gemini 的连同 Google 的依赖约 12MB。
 
 ```bash
 ./gradlew build
@@ -49,7 +228,7 @@
 
 发行时只需要本体 jar。`cogito-api` jar 是给其他 mod 编译用的，玩家不需要。
 
-### 多个 Minecraft 版本
+#### 多个 Minecraft 版本
 
 仓库根目录构建 26.1.2（NeoForge），`versions/1.21.1/` 构建 1.21.1（NeoForge），`versions/1.20.1/` 构建 1.20.1（Forge）。三边共用 `gradle/cogito.gradle`，上面的命令都能用，只是子版本要加 `-p versions/<版本>`：
 
@@ -75,121 +254,7 @@
 ./gradlew runClient2
 ```
 
-## 使用
-
-| 操作 | 效果 |
-| --- | --- |
-| 按 F8 | 在真人和 AI 之间切换控制权。可在按键设置里改绑定 |
-| 按 F9 | 打开模型设置。只有真人控制时有效；AI 控制时这个界面会被拦下，不让 AI 碰到密钥 |
-| 聊天框输入 `!ai 目标` | 设定短期目标并交给 AI。这条消息不会发到服务器 |
-| 聊天框输入 `!ai long 目标` | 设定长期目标 |
-| 聊天框输入 `!ai stop` | 取消当前目标和队列 |
-
-真人按 F8 拿回控制权后，AI 和外部程序都不能抢回来，只有真人能再交出去，重启游戏后也一样。运行中的步骤会暂停，交还后重新开始这一步。AI 控制时按键绑定界面打不开，聊天里发出的 `!ai` 也不算数：这时真人的键盘被屏蔽，这些只可能来自 AI。
-
-### 让外部 AI 接入（MCP）
-
-mod 启动后在 `http://127.0.0.1:25599/mcp` 提供 MCP 服务（Streamable HTTP）。令牌在 `<游戏目录>/cogito/mcp_token.txt`。
-
-- 默认只有这台电脑能连。WSL2、虚拟机或别的电脑上的客户端要连，把 `config.json` 的 `mcpHost` 改成 `0.0.0.0`（或这台电脑的某个地址）。这是明文 HTTP，令牌和所有调用在网络上都不加密，启动时日志会提醒一次。
-- 把 `mcp_token.txt` 清空就不要求令牌，任何连得上的程序都能操作游戏，日志同样会提醒。删掉这个文件会生成新令牌。
-
-```bash
-claude mcp add --transport http minecraft http://127.0.0.1:25599/mcp --header "Authorization: Bearer 你的令牌"
-```
-
-外部 AI 通常只需要 `set_goal`、`get_status`、`get_state`、`get_plan`、`get_events`、`get_screenshot` 和 `cancel`。`set_goal` 可以带一个自己选的 `ref`，同一个 `ref` 重发不会建第二个目标；`get_goal` 按 id 或 `ref` 查一个目标，包括最近 7 天已经结束的；`amend_goal` 给目标追加说明。人格和长期关系留在外部，mod 只管玩游戏。想亲自操作时也可以用 `api`、`screen`、`usage`、`memory`，不过 Agent 执行目标期间，会动到身体的调用都会被拒绝。`chat` 和 `whisper` 例外，所以外部 AI 的人格可以一边让 Agent 干活一边说话。
-
-### 连接 agent 的服务器（链路）
-
-MCP 要求 agent 跑在同一台电脑上，而且只能由 agent 来问。链路反过来：Cogito 主动连到 agent 那边的 WebSocket 服务器，连接一直保持。目标结束时 Cogito 主动发出汇报，服务端可以用它唤醒 agent；服务端也可以随时查状态、下目标、追加说明、取截图。家里的电脑没有公网 IP 也能用。
-
-在 F9 打开模型设置，点“链路设置…”，填服务器地址和令牌，打开“连接”。地址和令牌和模型密钥一样存在用户设置目录里，不在游戏目录里。
-
-- 服务器能做什么由你决定：默认能查看状态和截图、下达目标；“分享聊天”默认关闭。截图拍的是屏幕上的一切，聊天框也在里面。
-- 你自己用 `!ai` 下的目标，服务器不能取消、修改，也不能挤到后面。通过链路下达的目标，仍然要你按 F8 把控制权交出去才开始动。
-- 不在世界里时下达的目标会存下来，由你之后进入的第一个世界接手；存在别的世界里的目标，等你回到那个世界再继续。
-- 链路打开时，屏幕右上角一直显示它的状态；服务器刚取过截图时会标出来。
-- 汇报会保留到服务器确认收到为止，断线、重启游戏都不会丢。
-
-要接到 AstrBot，装 [astrbot_plugin_cogito](https://github.com/Kitsunegami-HI/astrbot_plugin_cogito) 插件。协议见 [docs/link-protocol.md](docs/link-protocol.md)，给自己的 agent 框架写服务端时看 [docs/link-adapter-guide.md](docs/link-adapter-guide.md)。[scripts/link_reference_server.py](scripts/link_reference_server.py) 是一个最小的参考服务端，可以在没有 agent 框架时测试，也可以当作写适配层的参考。
-
-### 目标
-
-`set_goal` 的参数：
-
-| 参数 | 取值 | 效果 |
-| --- | --- | --- |
-| `horizon` | `short`（默认）、`long` | 见下表 |
-| `mode` | `replace`（默认） | 丢掉其他所有目标 |
-| | `queue` | 排队 |
-| | `interrupt` | 马上做，做完回到被放下的目标 |
-| `steps` | 步骤列表 | 外部 AI 自己的计划，跳过规划层，恢复时从做到的那一步继续 |
-| `executor` | `llm`、`vla`、`scripted` | 这个目标用哪个执行层 |
-
-| | 短期目标 | 长期目标 |
-| --- | --- | --- |
-| 什么情况算放弃 | 累计重新规划超过 `maxReplans` | 只有连续失败、又一步都没做成才算；走完一轮计划，或者失败前做成了哪怕一步，都会清零。原地打转由花费上限兜底 |
-| 花费上限（填 0 不限） | `maxGoalCostUsd`（$1） | `maxLongGoalCostUsd`（$10） |
-| 规划方式 | 能看多远规划多远 | 明确要求每次只规划下一个里程碑 |
-| 排队时 | 按顺序 | 在步骤之间让路给排队的短期目标；你自己用 `!ai` 下的长期目标只给你自己的短期目标让路 |
-
-目标按存档和服务器保存在 `cogito/worlds/<世界>/goals.json`，每次变化都写盘。崩溃、重启、被踢、换世界都不会丢，回到这个世界时自动继续，但仍然要真人按 F8 交出控制权才会开始动。
-
-### 模型提供商
-
-规划层和执行层各自选一个提供商、一个模型和思考强度，可以不一样，比如规划用强模型、执行用便宜的看图模型。提供商有三类，每类都走厂商自己的 Java SDK：
-
-| 类型 | SDK | 能接什么 |
-| --- | --- | --- |
-| Anthropic | `com.anthropic:anthropic-java` | Claude。自适应思考、思考强度、结构化输出、提示缓存都用上了 |
-| OpenAI 兼容 | `com.openai:openai-java`（Chat Completions） | OpenAI，以及所有兼容它接口的服务：中转、Ollama、LM Studio、vLLM、其他厂商的兼容接口。填接口地址即可 |
-| Gemini | `com.google.genai:google-genai` | Google Gemini。思考摘要和思考签名会原样传回 |
-
-同一类可以加多个，比如两个 OpenAI 兼容的服务器。
-
-**设置界面**（F9，或模组列表里的“配置”）：上半部分选每一层用谁，下半部分编辑每个提供商：名称、接口地址、密钥、密钥环境变量、是否发图片、价格。“测试连接”会列出这个密钥能用的模型，并让用到这个提供商的那一层的模型回一个词。点“保存”才写入。真人发 `!ai` 时如果缺密钥或模型，目标不会开始，而是直接打开这个界面并说明缺什么。
-
-**密钥存放**参考了 Logos 书灵：不放在游戏目录里，也不从游戏目录读。设置和密钥都在用户自己的设置目录（Windows 是 `%APPDATA%\cogito\llm.json`，macOS 是 `~/Library/Application Support/cogito`，Linux 是 `~/.config/cogito`），所以打包分享整个实例不会带上密钥。JVM 参数 `-Dcogito.settingsDir` 可以改位置，开发运行用的是 `AIplayer/dev-settings`。密钥在界面上显示为星号，存下后只显示最后 4 位，日志里也不出现。
-
-密钥按顺序找：
-
-1. 界面里存的密钥
-2. 提供商填的“密钥环境变量”
-3. 只有接口地址留空（即厂商官方接口）时，才读厂商常用的变量：`ANTHROPIC_API_KEY`、`OPENAI_API_KEY`、`GEMINI_API_KEY` 或 `GOOGLE_API_KEY`。这样 OpenAI 的密钥不会被发到别人的服务器上
-
-指向本地服务器或中转的提供商可以不填密钥，不管它用哪家的接口格式；只有官方地址必须填。
-
-**兼容不同的服务器**：思考强度、结构化输出这类可选参数，如果服务器或模型返回 400 并点名拒绝，就去掉这一项重试一次，并对这个模型记住。“默认”这一档完全不发思考参数。规划层的答案除了用接口的结构化输出，也在提示里写明了格式；服务器忽略结构化输出、把 JSON 包在代码块或句子里时也能取出来。模型看不了图时关掉“发送图片”，图的位置会换成一句说明。
-
-**价格**用于花费上限，单位是美元/百万 token。Claude 模型留空时用内置价格；其他模型留空时按偏高的 $2 / $10 估算，保证上限还能让目标停下来。免费的本地服务器填 0。不想要上限时，把 `config.json` 的 `maxGoalCostUsd` 和 `maxLongGoalCostUsd` 设成 0。
-
-旧版本从 `config.json` 的 `plannerModel`、`executorModel`、`plannerEffort`、`executorEffort` 读模型，第一次打开时会沿用这些值；之后以设置界面为准。旧版本读的 `<游戏目录>/aiplayer/.env` 不再读取（改名后它会随文件夹搬到 `cogito/` 下），日志会提醒删掉它。
-
-### 设置
-
-`<游戏目录>/cogito/config.json`（模型和密钥不在这里，见上一节）：
-
-| 字段 | 默认 | 说明 |
-| --- | --- | --- |
-| `executor` | `llm` | `llm`、`vla` 或 `scripted` |
-| `vlaEndpoint` | 空 | VLA 模型的 HTTP 地址 |
-| `allowMenus` | `false` | 允许 AI 操作世界之外的菜单。存档列表能删存档，所以默认关闭 |
-| `allowExternalTakeover` | `false` | 允许 MCP 客户端把控制权交给 AI |
-| `allowCommands` | `false` | 允许 AI 发 `/` 命令和编辑命令方块。私信除外 |
-| `reflexes` | `true` | 反应层的总开关 |
-| `legitMiningOnServers` | `true` | 在服务器上只挖看得见的矿，看不见就去矿层挖隧道找，不从区块数据直接定位。单人世界不受影响 |
-| `planWithScreenshot` | `true` | 规划时附带当前画面 |
-| `stepWithScreenshot` | `true` | 每步开始时附带当前画面 |
-| `screenshotAfterActions` | `true` | 每轮动作之后附带新画面 |
-| `autoScreenshotEdge` | `768` | 自动附带画面的长边 |
-| `screenshotMaxEdge` | `1280` | 模型主动要截图时的长边 |
-| `maxTurnsPerStep` / `maxReplans` | `30` / `6` | 单步和重新规划的上限 |
-| `maxGoalCostUsd` / `maxLongGoalCostUsd` | `1.0` / `10.0` | 单个目标的估算花费上限，超出就停止；0 或负数表示不限 |
-| `mcpPort` / `mcpEnabled` | `25599` / `true` | MCP 服务 |
-| `mcpHost` | `127.0.0.1` | MCP 服务监听的地址；`0.0.0.0` 让别的电脑也能连（明文 HTTP） |
-
-## 架构
+### 架构
 
 ```text
 外部 AI / 真人  --目标-->  规划层 Planner  --步骤+done_when+run-->  技能 Skills（不用模型）
@@ -220,7 +285,20 @@ MCP 要求 agent 跑在同一台电脑上，而且只能由 agent 来问。链�
 | `link/` | 链路：连到 agent 服务器的 WebSocket 客户端（`LinkClient`）、带序号和发件箱的事件日志（`EventLog`）、设置（`LinkSettings`），以及把它们接进游戏的 `GameLink`。前几个不依赖游戏，可以在游戏外测试 |
 | `compat/`、`versions/<版本>/` | 各个 Minecraft 版本写法不同的部分，见[多个 Minecraft 版本](#多个-minecraft-版本) |
 
-## 技能
+### 目标调度参数
+
+`set_goal` 的参数：
+
+| 参数 | 取值 | 效果 |
+| --- | --- | --- |
+| `horizon` | `short`（默认）、`long` | 见[短期目标与长期目标](#短期目标与长期目标) |
+| `mode` | `replace`（默认） | 丢掉其他所有目标 |
+| | `queue` | 排队 |
+| | `interrupt` | 马上做，做完回到被放下的目标 |
+| `steps` | 步骤列表 | 外部 AI 自己的计划，跳过规划层，恢复时从做到的那一步继续 |
+| `executor` | `llm`、`vla`、`scripted` | 这个目标用哪个执行层 |
+
+### 技能系统
 
 大部分操作不需要每一步都问模型。技能是一整段不调用模型的逻辑，由基础函数组合而成，所以按的还是同样的键、开的还是同样的界面。模型只在开始时决定做什么，技能失败时才接手。
 
@@ -241,7 +319,7 @@ MCP 要求 agent 跑在同一台电脑上，而且只能由 agent 来问。链�
 | `brew(potion,[form],[count])` | 从零酿一瓶药水：倒推出从水瓶（或手头、箱子里现成的药水）到目标的整条链，瓶子、酿造台、烈焰粉和每种材料都用 `obtain` 去拿，逐步酿。`form` 是 potion、splash 或 lingering |
 | `goToPlace(name,[range])` | 走到这个世界里记住的地点，比如 home |
 | `gatherMaterials(name,[x,y,z],[rotation])` | 拿到蓝图还缺的材料，背包装不下时只拿能装下的 |
-| `buildBlueprint(name,[x,y,z],[rotation],[gather],[timeout_s])` | 按蓝图逐层建完，材料不够时自己去拿，见[蓝图](#蓝图) |
+| `buildBlueprint(name,[x,y,z],[rotation],[gather],[timeout_s])` | 按蓝图逐层建完，材料不够时自己去拿，见[蓝图系统](#蓝图系统) |
 
 **计划步骤可以直接跑技能。** 规划层给步骤写 `run`，比如 `{"fn":"obtain","args":{"item":"minecraft:iron_pickaxe"}}`。这一步就由代码跑完，再由校验层确认，不进入执行模型。代码没做完时，执行模型带着代码报告的情况接手。外部 AI 的 `set_goal` 也可以在 `steps` 里写 `run`，这样连规划模型都不用调用。VLA 执行层会忽略 `run`，自己玩。
 
@@ -271,11 +349,9 @@ MCP 要求 agent 跑在同一台电脑上，而且只能由 agent 来问。链�
 
 技能的清单和实现思路参考了 [Mindcraft](https://github.com/mindcraft-bots/mindcraft) 的 `skills.js` 和 [AltoClef](https://github.com/gaucho-matrero/altoclef) 的任务目录，两者都是 MIT 许可，这里是用 Java 重新写的，没有复制代码。
 
-## 蓝图
+### 蓝图系统
 
 规划层有一个 `blueprint` 工具，所以建房子的流程是：先看蓝图和它要花多少，再决定做不做。
-
-![从空背包开始，由规划层决定并建成的小屋](docs/images/cabin.png)
 
 **蓝图从哪来。** 放在 `cogito/blueprints/` 里的文件，支持下载来的 `.litematic`、`.schem`、`.schematic`、`.nbt`，以及可以手写的 `.txt`。内置 `small_cabin` 和 `dirt_shelter`，同名文件优先。模型也可以自己设计，用调色板和分层切片写出来，保存成 `.txt`：
 
@@ -319,7 +395,7 @@ OOUOO
 
 **限制。** 没有连到最底层的悬空部分建不了，不会搭临时支撑。孤立的横放原木旁边没有方块可点时，只能竖着放，这类方块会算在 `facing_the_wrong_way` 里。双层台阶只会放一半。不支持把水抽干。告示牌的朝向和文字、箱子里的东西都不会还原。
 
-## 反应层
+### 反应层
 
 模型一轮要几秒，岩浆和苦力怕不会等，所以这些事每个游戏刻在客户端线程上判断，不调用模型。AI 持有控制权时一直生效，有没有目标都一样。
 
@@ -338,9 +414,9 @@ OOUOO
 
 这一层只处理近战和紧急求生。不会举盾、不会射箭、不会用法术、不会搭墙自保。骑乘、鞘翅飞行、睡觉、创造和旁观模式下不生效。
 
-实测过打僵尸、苦力怕、不碰中立生物、进食、上浮、爬出岩浆、自动重生、打断动作、确认才走上岩浆、水上行走和抗火时不干扰。遇到监守者、铁傀儡和凋灵、极限模式这几个分支写了但没单独测。跑开和一群怪时的判断是在击败末影龙的长跑里加的，只在那次跑动里看过效果，不够精确：下界那段死亡仍然多，见下面的已知限制。
+实测过打僵尸、苦力怕、不碰中立生物、进食、上浮、爬出岩浆、自动重生、打断动作、确认才走上岩浆、水上行走和抗火时不干扰。遇到监守者、铁傀儡和凋灵、极限模式这几个分支写了但没单独测。跑开和一群怪时的判断是在击败末影龙的长跑里加的，只在那次跑动里看过效果，不够精确：下界那段死亡仍然多，见[已知限制](#已知限制)。
 
-## 视觉和事件
+### 视觉和事件
 
 Haiku 不会主动要截图：之前两轮机械动力测试一张都没看，还有一轮看了两张也照样说“已连接放好”。所以现在图片直接放进循环：
 
@@ -350,7 +426,7 @@ Haiku 不会主动要截图：之前两轮机械动力测试一张都没看，�
 
 自动附带的图片长边是 768。实测“挖 5 个圆石再做石镐”的费用从约 $0.0035 涨到约 $0.0058。Baritone 的路径线和聊天提示已经关掉，不会出现在画面里。
 
-## 记忆
+### 记忆
 
 | 范围 | 文件 | 内容 |
 | --- | --- | --- |
@@ -367,7 +443,7 @@ Haiku 不会主动要截图：之前两轮机械动力测试一张都没看，�
 
 关键词匹配不跨语言：用英文搜不到中文写的教训。死亡地点、手动地点、人物和进度都实测过，床和传送门的自动记录写了但没单独测。
 
-## mod 接口：物品使用声明
+### mod 接口：物品使用声明
 
 一个 mod 的物品或方块怎么用，由 mod 作者自己写一份声明，AI 像读 Skill 一样读它的说明，像调工具一样调它的动作。规划层在规划前读说明，并把动作直接写进步骤的 `run`，整步不经过模型；执行层在不认识某个东西时先查它。不装 Cogito 也能带着声明，它只是 assets 里的一个文件；需要代码的动作也不用依赖 Cogito 的 jar。
 
@@ -408,7 +484,7 @@ summary: 给 Flux Press 充能，不是燃料
    public static JsonElement invoke(String action, JsonObject args, BiFunction<String, JsonObject, JsonObject> game)
    ```
 
-   `game.apply("goto", args)` 可以调 AI 的任何函数（见「接口覆盖」），返回 `ok`/`result` 或 `error`/`message`/`hint`。方法返回 JSON 结果；要失败就返回带 `error`、`message`、可选 `hint` 的对象，AI 看到的和本 mod 自己的失败一样。这个类只在装了 Cogito、动作真被调用时才加载，所以你的 mod 不依赖它的 jar。不需要游戏函数时可以省掉第三个参数。
+   `game.apply("goto", args)` 可以调 AI 的任何函数（见[接口覆盖](#接口覆盖)），返回 `ok`/`result` 或 `error`/`message`/`hint`。方法返回 JSON 结果；要失败就返回带 `error`、`message`、可选 `hint` 的对象，AI 看到的和本 mod 自己的失败一样。这个类只在装了 Cogito、动作真被调用时才加载，所以你的 mod 不依赖它的 jar。不需要游戏函数时可以省掉第三个参数。
 2. 或者编译时依赖 `cogito-api-<版本>.jar`（`gradlew apiJar` 生成，只含 `dev.cogito.api`），在 `ModList.get().isLoaded("cogito")` 之后注册：`AiUsage.handler("mymod:flux_core", "charge", args -> ...)`；`AiUsage.call(fn, args)` 调 AI 的函数，`AiUsage.onGameThread(...)` 回到游戏线程。
 
 两种写法的动作都在玩游戏的工作线程上运行，可以阻塞和等待；读写世界要回到客户端线程。动作名无论哪种写法都要写在 `actions` 里，说明书才知道有它。
@@ -419,7 +495,7 @@ summary: 给 Flux Press 充能，不是燃料
 
 没有声明的 mod 内容，AI 按这个顺序摸索：`usage`、`modText`（mod 自己的语言文件）、`recipesFor` 和 `recipesUsing`、`describeBlock`（含方块实体数据）、屏幕。
 
-## 接入 VLA
+### 接入 VLA 与训练数据
 
 VLA 只替换执行层，规划、校验、记忆和外部接口都不用改。设置 `executor` 为 `vla`，`vlaEndpoint` 指向你的服务。mod 循环发送：
 
@@ -435,11 +511,11 @@ VLA 只替换执行层，规划、校验、记忆和外部接口都不用改。�
 
 `keys` 和 `buttons` 是 GLFW 编码，表示这一帧按住哪些键。完成由校验层根据 `done_when` 判断，VLA 不需要自己报告。F8 同样能打断它。反应层触发时，这些设备帧会被丢弃。VLA 运行时不画 AI 横幅，画面里只有游戏本身。
 
-### 训练数据
+#### 训练数据
 
 AI 玩的时候顺便产出 VLA 的训练数据，由单独的数据集模块完成，并传到对象存储。它是另一个 mod，目前不公开，不在这个仓库里；不装就没有这个功能，主 mod 不依赖它。
 
-## 校验条件
+### 校验条件与调试记录
 
 规划层给每一步写 `done_when`，游戏状态满足时这一步才算完成：
 
@@ -456,9 +532,9 @@ usage <声明 id> <只读动作> [参数 JSON]
 
 每个目标的完整过程写在 `cogito/traces/<时间>.jsonl`：计划、思考摘要、模型回复、工具调用、图片、事件和费用。这些是本机的调试记录，不是数据集，不含画面。
 
-## 接口覆盖
+### 接口覆盖
 
-除特别说明外，全部在真实客户端里跑过，NeoForge 26.1.2.112。1.21.1（NeoForge 21.1.267）只跑过下面“测试过的端到端场景”里写明的部分；1.20.1（Forge 47.4.0）目前完成了编译打包检查与客户端/MCP 冒烟启动（尚未做世界内实机游玩测试）。
+除特别说明外，全部在真实客户端里跑过，NeoForge 26.1.2.112。1.21.1（NeoForge 21.1.267）只跑过下面[测试过的端到端场景](#测试过的端到端场景)里写明的部分；1.20.1（Forge 47.4.0）目前完成了编译打包检查与客户端/MCP 冒烟启动（尚未做世界内实机游玩测试）。
 
 | 分类 | 函数 |
 | --- | --- |
@@ -481,7 +557,7 @@ usage <声明 id> <只读动作> [参数 JSON]
 
 `setSettings` 只测过 `view_distance`。聊天框的 `!ai long` 写了但没单独测，同样的功能通过 MCP 测过。
 
-## 已知限制
+### 已知限制
 
 - **还不能通关**：击败末影龙的长跑（简单难度，死亡不掉落，6400 魔力）跑了约 6 小时、游戏里 16 天，最远到了下界要塞的烈焰人刷怪笼，没有拿到烈焰棒，见下表。Haiku 在长线上的问题很明显：装备磨坏了不及时补，不知道下界没有昼夜，打怪几乎不用法术。
 - **下界很容易死**：那次长跑死了 24 次，13 次是岩浆和岩浆块。传送门出口恰好在玄武岩三角洲，岩浆怪成群、落脚的地方窄。反应层修过几轮，能修的是“别在这里犯错”，没解决“这里本来就难走”。死亡不掉落时只是费时间，掉落的话这条路线走不通。
@@ -506,7 +582,10 @@ usage <声明 id> <只读动作> [参数 JSON]
 - **1.21.1 测得比 26.1.2 少**：跑过的见下表。多人、蓝图建造、酿造、箱子、Logos、OpenAI 兼容和 Gemini、F8 接管和 F9 设置界面都还没在 1.21.1 上测过。1.21.1 没有能放布局的滚动区域，设置界面在这个版本上改成滚轮挪动内容、放不下的行藏起来，也没测过。1.21.1 上服务器会把全部配方发给客户端，所以这个版本在服务器上也能读到 mod 配方和机器配方。
 - **换提供商时模型名不跟着换**：在界面里把某一层换到别的提供商，或者删掉它正在用的提供商时，模型框里还是原来的名字，要自己改。“测试连接”会报出来。
 
-## 测试过的端到端场景
+### 测试过的端到端场景
+
+<details>
+<summary>展开查看完整端到端测试记录（56 项场景）</summary>
 
 | 场景 | 结果 | 约花费 |
 | --- | --- | --- |
@@ -567,14 +646,7 @@ usage <声明 id> <只读动作> [参数 JSON]
 | 局域网：第二个客户端以 `Bot2` 加入 | 合成、行走、放置、挖掘、双向聊天、被玩家打不还手、被踢后目标保留、重连后恢复 | $0 |
 | 反应层 | 僵尸打死、苦力怕没掉血解决、中立生物没碰、吃到背包深处的面包、上浮换气、爬出岩浆、死亡后自动重生 | $0 |
 
-## 改名
-
-0.2.0 及以前叫 AI Player，0.3.0 起叫 Cogito。mod id 从 `aiplayer` 改成 `cogito`，Java 包从 `dev.aiplayer` 改成 `dev.cogito`，给其他 mod 编译用的是 `cogito-api` jar。
-
-- **旧数据自动搬家**：第一次启动时，游戏目录里的 `aiplayer/`（配置、记忆、目标、记录）搬成 `cogito/`，用户设置目录里的 `aiplayer`（模型设置和密钥）也搬成 `cogito`。只在新文件夹还不存在时搬，搬的是原文件夹，不复制。
-- **按键要重新绑定一次**：按键的名字变了，改过的 F8、F9 会回到默认。
-- **旧 jar 要删掉**：`aiplayer-*.jar` 和 `cogito-*.jar` 不能同时放在 `mods` 里，否则会有两个 AI 同时运行。
-- **其他 mod 不用改**：物品使用声明的格式和 `ai_usage` 文件夹名没变，Logos 的声明照常加载。
+</details>
 
 ## 许可
 

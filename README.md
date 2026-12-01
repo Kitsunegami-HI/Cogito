@@ -22,7 +22,7 @@
 ## 安装
 
 1. 构建对应版本的 jar 放进 `mods`：26.1.2 是 `build/libs/cogito-0.3.0.jar`，1.21.1 是 `versions/1.21.1/build/libs/cogito-0.3.0+mc1.21.1.jar`，1.20.1（Forge）是 `versions/1.20.1/build/libs/cogito-0.3.0+mc1.20.1-forge.jar`。jar 约 116MB，几乎全是三家的 SDK：OpenAI 的约 75MB，Anthropic 的约 39MB，Gemini 的连同 Google 的依赖约 12MB。
-2. 可选但推荐：把对应版本的 Baritone 也放进 `mods`：26.1.2 用 `libs/baritone-api-neoforge-1.18.0.jar`，1.21.1 用 `libs/baritone-api-neoforge-1.11.3.jar`，1.20.1 用 `libs/baritone-api-forge-1.10.5.jar`。没有它时 `goto` 只能直线走，`collectBlock` 不可用。
+2. jar 里已经带了对应版本的 Baritone（jar in jar，原样未改），不用另装：26.1.2 带 1.18.0，1.21.1 带 1.11.3，1.20.1 带 1.10.5。自己在 `mods` 里放了 Baritone 也没关系：两份的 mod id 相同，加载器会用 `mods` 里的那份、跳过自带的，不论哪份版本新，所以想换别的版本，直接放进 `mods` 就行。没有 Baritone 时 `goto` 只能直线走，`collectBlock` 不可用。
 3. 在游戏里按 F9（或者模组列表里 Cogito 的“配置”按钮）打开模型设置，选提供商、填密钥。见下面的[模型提供商](#模型提供商)。
 
 ```bash
@@ -39,13 +39,13 @@
 ./gradlew runClient -PtestBuiltJar
 ```
 
-按朋友安装的样子测发行版：全新的游戏目录 `build/release-test/game`，只从它的 `mods` 文件夹加载 jar（本体和 Baritone 要先放进去），不读开发用的 `.env`，没有开发开关，设置目录也是单独的 `build/release-test/settings`，不碰 `%APPDATA%` 里真正的设置。数据集模块不加载：
+按朋友安装的样子测发行版：全新的游戏目录 `build/release-test/game`，只从它的 `mods` 文件夹加载 jar（本体要先放进去），不读开发用的 `.env`，没有开发开关，设置目录也是单独的 `build/release-test/settings`，不碰 `%APPDATA%` 里真正的设置。数据集模块不加载：
 
 ```bash
 ./gradlew runClient -PreleaseTest
 ```
 
-发行时只需要本体 jar 和 Baritone jar。`cogito-api` jar 是给其他 mod 编译用的，玩家不需要。
+发行时只需要本体 jar。`cogito-api` jar 是给其他 mod 编译用的，玩家不需要。
 
 ### 多个 Minecraft 版本
 
@@ -516,6 +516,9 @@ usage <声明 id> <只读动作> [参数 JSON]
 | 真实 Gemini：真人在设置界面填了密钥，两层都用 `gemini-3.8-flash`，跑上面同样两个目标 | 两个都完成，没有参数被拒。执行层第二轮有 6893 token 读自 Gemini 的隐式缓存；同一轮里函数结果后面跟画面，接口接受；规划层同时带工具和结构化输出，直接给出 JSON 计划，并返回了思考摘要（执行层低强度时没有） | 估算 $0.088（没填价格，按偏高价估） |
 | 模型设置界面，全程用真实的窗口消息操作 | 切换编辑对象、给两层换提供商、填接口地址和密钥环境变量，密钥那一行随输入更新来源；“测试连接”：Anthropic 列出 14 个模型，OpenAI 兼容的模型回了 OK（列模型被那个接口拒绝，界面照实显示），Gemini 列出 1 个能生成的模型并回了 OK。保存后的文件里没有密钥。加一个没密钥的 Gemini 给规划层，真人发 `!ai hello`：目标没开始，控制权留在真人，界面打开并说明缺密钥。删掉它后规划层回到第一个提供商。AI 控制时拦下这个界面的那段代码没有单独测 | $0 |
 | 0.2.0 发行版（`-PreleaseTest`）：全新游戏目录，`mods` 里只有本体和 Baritone，密钥只来自环境变量 `ANTHROPIC_API_KEY`，界面是中文 | 加载的只有这两个 mod 和 jar 里的 44 个库。F9 打开设置，显示密钥来自环境变量；真人在聊天里输入 `!ai 在聊天里打个招呼`，AI 接管、规划并说了“大家好！”，$0.0028；执行层目标带画面完成，两个合计 $0.0045。打包前查过整个 jar（含里面的库）：没有开发 `.env` 里的任何值、本机路径、邮箱，也没有数据集模块 | 约 $0.0045 |
+| 26.1.2 发行版（`-PreleaseTest`），Baritone 1.18.0 打在本体 jar 里（jar in jar，与 `libs/` 中的原文件 SHA-256 相同） | 只放本体：日志里 Baritone 从 `mods/cogito-0.3.0.jar > baritone-api-neoforge-1.18.0.jar` 加载，`goto` 走 17 格 `method: baritone` 到达，`collectBlock` 挖到 2 块泥土。`mods` 里再放一份同版本 Baritone：NeoForge 用 `mods` 里的那份，`goto` 照常。再换成一份只把版本号改成 1.17.9 的测试副本：仍用 `mods` 里的那份，比自带的旧也不报错。三次都正常进入世界 | $0 |
+| 1.21.1 发行版（`-PreleaseTest`），Baritone 1.11.3 打在本体 jar 里（SHA-256 与 `libs/` 中相同） | 1.21.1 只放本体：模组列表有 Baritone 1.11.3，`goto` `method: baritone` 到达。再放一份只把版本号改成 1.11.2 的测试副本：用 `mods` 里的那份，不报错，`goto` 照常。1.20.1 的 `-PreleaseTest` 跑不了任何发行版 jar：开发环境用的是可读名，发行版 jar 里是 SRG 名，Baritone 的 mixin 找不到 `f_91074_` 就崩溃（把 Baritone 单独放进 `mods` 也一样），所以 1.20.1 改在下一行的真实 Forge 里测 | $0 |
+| 1.20.1 真实 Forge 47.4.29（Modrinth App 新建的空实例，离线启动），`mods` 里只有本体 jar，内嵌原样的 SRG 版 Baritone 1.10.5 | 日志显示 Baritone 从本体 jar 里加载，mixin 正常应用。新建世界后 `goto` `method: baritone` 到达，`collectBlock` 挖到 2 块泥土。再放一份只把版本号改成 1.10.4 的测试副本：Forge 用 `mods` 里的那份，不报错，`goto` 照常 | $0 |
 | 打包 jar（`-PtestBuiltJar`）：规划层用 OpenAI 兼容，执行层用 Gemini 模仿服务器，再在界面里测 Anthropic | 三家 SDK 及其依赖都从 jar 里加载，两个目标完成，Anthropic 列出模型 | 实际约 $0.003 |
 | Haiku 5.5 + Logos，长期目标：“击败末影龙”（简单难度，死亡不掉落，6400 魔力，禁用命令） | **没有完成**，约 6 小时后由真人结束，游戏里第 16 天。自己做到：全套铁甲和盾、钻石镐、挖 10 块黑曜石、搭传送门点火进下界、走到要塞、找到烈焰人刷怪笼（下界要塞成就）、交手后被烧死，正在准备抗火药水。烈焰棒 0，末影珍珠 1。死 24 次，13 次是岩浆和岩浆块。期间修了十几处问题，并手写了几条关于下界的经验 | 约 $0.7 |
 | 只用函数：走向岩浆的确认 | 没确认：离岩浆约 2 格停下并发事件，再按返回 `hazard_ahead`。水上行走加确认：站在岩浆表面走，反应层不干扰。抗火加确认：待在岩浆里不被拉走。都没有：离岸约 3 格时从 20 血掉到 3 血爬出来 | $0 |
@@ -575,4 +578,4 @@ usage <声明 id> <只读动作> [参数 JSON]
 
 Cogito 以 [MIT 许可](LICENSE) 发布。
 
-`libs/` 里的 Baritone 是 [cabaletta/baritone](https://github.com/cabaletta/baritone)，以 LGPL-3.0 许可原样附带，见 [libs/README.md](libs/README.md)。打包进 jar 的三家模型 SDK 及其 44 个依赖各自保留原来的许可，主要是 Apache-2.0，也有 MIT 和 BSD-3-Clause。其中 28 个 jar 里没有附带许可文件，正式发布 jar 之前要补一份第三方许可清单。
+`libs/` 里的 Baritone 是 [cabaletta/baritone](https://github.com/cabaletta/baritone)，以 LGPL-3.0 许可原样附带，见 [libs/README.md](libs/README.md)。三个版本的 jar 都把它原样放在 `META-INF/jarjar/` 里，LGPL-3.0 与它所依据的 GPL-3.0 全文以及出处说明放在 `META-INF/baritone/`；玩家在 `mods` 里放一份自己的 Baritone 就能替换它。打包进 jar 的三家模型 SDK 及其 44 个依赖各自保留原来的许可，主要是 Apache-2.0，也有 MIT 和 BSD-3-Clause。其中 28 个 jar 里没有附带许可文件，正式发布 jar 之前要补一份第三方许可清单。

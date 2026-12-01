@@ -27,3 +27,5 @@ cogito-dataset/
 bin/
 .DS_Store
 Thumbs.db
+
+__pycache__/

@@ -26,6 +26,9 @@ Console commands go to the newest connection, or to the one named by @<instance-
     status                    get_status
     shot [max_edge] [format]  get_screenshot; the image is saved in --state-dir
     notify <text...>          cogito/notify, a local hint line in the game (needs the goals scope)
+    blueprint <name> <file> [overwrite]
+                              put_blueprint: reads the .nbt/.litematic/.schem/.schematic/.txt file
+                              here and sends it base64-encoded (needs the blueprints scope)
     instances, help, quit
 --script FILE runs the commands in FILE once the first instance is ready, then exits 0, or 1 on
 a bad line or a failed expect. Scripts may also use `wait <seconds>` and `expect <kind>
@@ -493,7 +496,7 @@ class Hub:
                 if not await self.expect(word, timeout):
                     raise CommandError(f"expect {word}: nothing arrived within {timeout:g} s")
                 log(f"expect {word}: ok")
-            elif cmd not in ("list", "call", "goal", "amend", "cancel", "status", "shot", "notify"):
+            elif cmd not in ("list", "call", "goal", "amend", "cancel", "status", "shot", "notify", "blueprint"):
                 if cmd and not cmd.startswith("#"):
                     raise CommandError(f"unknown command {cmd!r}; try help")
             elif link is None or not link.ready:
@@ -524,6 +527,17 @@ class Hub:
             return await link.notify("cogito/notify", {"text": rest})
         if cmd == "call":
             name, args = word, json.loads(tail or "{}")
+        elif cmd == "blueprint":
+            # The adapter reads the file and encodes it: a blueprint's bytes never pass through a model.
+            path_text, _, flag = tail.rpartition(" ") if tail.endswith(" overwrite") else (tail, "", "")
+            path = Path(path_text.strip().strip('"'))
+            fmt = path.suffix.lower().lstrip(".")
+            if not word or not path.is_file() or fmt not in ("nbt", "litematic", "schem", "schematic", "txt"):
+                raise CommandError("usage: blueprint <name> <file .nbt|.litematic|.schem|.schematic|.txt> [overwrite]")
+            name, args = "put_blueprint", {"name": word, "format": fmt,
+                                           "data": base64.b64encode(path.read_bytes()).decode("ascii")}
+            if flag == "overwrite":
+                args["overwrite"] = True
         elif cmd in ("goal", "amend"):
             name, args = "set_goal" if cmd == "goal" else "amend_goal", {"ref": word, "text": tail}
         elif cmd == "cancel":

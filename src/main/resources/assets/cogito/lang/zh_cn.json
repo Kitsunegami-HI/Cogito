@@ -75,6 +75,8 @@
   "cogito.link.cert.tip": "服务器用自签证书时，填它的 SHA-256 指纹。填了就只信任这一张证书；留空则按系统的证书机构验证。",
   "cogito.link.goals": "允许下达目标",
   "cogito.link.goals.tip": "关掉后服务器只能查看，不能下达、修改或取消目标，也不能给你发提示。你自己用 !ai 下的目标，服务器永远不能取消、修改或挤到后面。",
+  "cogito.link.blueprints": "允许传入蓝图",
+  "cogito.link.blueprints.tip": "服务器可以把蓝图文件（.nbt、.litematic、.schem、.txt）放进本游戏目录的 cogito/blueprints，别处一概不能写。同名蓝图只有它明确要求覆盖时才会被替换。",
   "cogito.link.share_chat": "分享聊天",
   "cogito.link.share_chat.tip": "把其他玩家的聊天也发给服务器：作为事件发送，也出现在它读到的状态里。默认关闭。无论开不开，截图都会拍下屏幕上的内容，包括聊天框。",
   "cogito.link.instance": "这个游戏目录的实例标识：%s",

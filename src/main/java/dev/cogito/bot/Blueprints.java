@@ -58,6 +58,15 @@ public final class Blueprints {
     private static final int WRONG_SHOWN = 10;
     private static final int READABLE_CELLS = 40_000;
     private static final double SECONDS_PER_BLOCK = 0.6;
+    /** Letters and digits of any language, as file names hold them; nothing that could leave the folder. */
+    private static final String NAME_PATTERN = "[\\p{L}\\p{N}_\\-]{1,64}";
+    /** The largest file put_blueprint takes: the link's 4 MiB message holds it in base64 with room for the rest. */
+    public static final int MAX_UPLOAD_BYTES = 3_000_000;
+    /** How far a compressed upload may unpack. Past this it is a trap, not a building. */
+    private static final long MAX_UNPACKED_BYTES = 256L << 20;
+    public static final List<String> UPLOAD_FORMATS = List.of("nbt", "litematic", "schem", "schematic", "txt");
+    /** Where uploads are read before they join the folder; files() lists only files, so these are never offered. */
+    private static final String INCOMING = ".incoming";
 
     /** Where a blueprint was put in this world, so that it can be carried on with or checked later. */
     private record Placement(String name, BlockPos origin, int rotation) {}
@@ -86,12 +95,7 @@ public final class Blueprints {
         Api.read("blueprintRead(name,[layer])", "a blueprint as a palette and layers of characters; layer gives just one slice", args -> read(args));
         Api.read("blueprintInfo(name,[x,y,z],[rotation])", "size, materials needed, what you carry, what is missing, whether obtain can get it and roughly how long, before deciding to build. With coordinates, counts only what is still undone there", args -> info(args));
         Api.read("blueprintSave(name,palette,layers,[description],[ground_layer])", "design a building and keep it. palette maps one character to a block id, with state when direction matters, such as {\"s\":\"minecraft:oak_stairs[facing=east]\"}. layers go bottom up, each a list of rows, north to south, each row west to east. Space leaves a cell alone, . is air and clears it. ground_layer says how many bottom layers sit below the ground. Answers like blueprintInfo; replaced is true when it overwrote one of that name", args -> save(args));
-        Api.read("findBuildSite(name,[radius=24],[rotation=0])", "the flattest clear spot nearby for a blueprint", args -> {
-            Blueprint plain = load(J.str(args, "name"));
-            Blueprint turned = plain.rotated(J.integer(args, "rotation", 0));
-            BlockPos site = Bot.call(() -> findSite(turned, J.integer(args, "radius", 24)));
-            return J.obj("x", site.getX(), "y", site.getY(), "z", site.getZ());
-        });
+        Api.read("findBuildSite(name,[radius=24],[rotation=0])", "the flattest clear spot nearby for a blueprint", Blueprints::findSiteFn);
         Api.read("buildStatus(name)", "how far a blueprint placed in this world has got, and what is wrong", args -> status(J.str(args, "name")));
         Api.skill("gatherMaterials(name,[x,y,z],[rotation=0])", "obtain what a blueprint still needs, as much as the inventory holds; fails only if none of it can be had", args -> gatherFn(args));
         Api.skill("buildBlueprint(name,[x,y,z],[rotation=0],[gather=true],[timeout_s=900])", "build a blueprint with no model: goes there, places layer after layer with scaffolding, clears what is in the way, and fetches anything that runs out. With no coordinates it continues where it was started, or finds a flat spot", args -> build(args));
@@ -248,8 +252,7 @@ public final class Blueprints {
 
     private static JsonElement save(JsonObject args) {
         String name = J.str(args, "name");
-        // Letters and digits of any language, as file names hold them; nothing that could leave the folder.
-        if (!name.matches("[\\p{L}\\p{N}_\\-]{1,64}")) {
+        if (!name.matches(NAME_PATTERN)) {
             throw new ApiError("bad_argument", "a blueprint name is 1 to 64 letters, digits, _ or -, in any language;"
                     + " no spaces, dots or slashes, as it becomes a file name");
         }
@@ -304,6 +307,265 @@ public final class Blueprints {
             out.addProperty("replaced", true);
         }
         return out;
+    }
+
+    private static JsonElement findSiteFn(JsonObject args) {
+        Blueprint plain = load(J.str(args, "name"));
+        Blueprint turned = plain.rotated(J.integer(args, "rotation", 0));
+        BlockPos site = Bot.call(() -> findSite(turned, J.integer(args, "radius", 24)));
+        return J.obj("x", site.getX(), "y", site.getY(), "z", site.getZ());
+    }
+
+    // ---- from outside: the link and MCP clients ----
+
+    /** The read-only blueprint tools an external AI gets, by tool name, with the same answers as the functions. */
+    public static JsonElement external(String tool, JsonObject args) {
+        try {
+            return switch (tool) {
+                case "list_blueprints" -> list();
+                case "blueprint_info" -> info(args);
+                case "find_build_site" -> findSiteFn(args);
+                case "build_status" -> status(J.str(args, "name"));
+                default -> throw new IllegalArgumentException("not a blueprint tool: " + tool);
+            };
+        } catch (ApiError e) {
+            if (e.hint != null && e.hint.contains("blueprintList")) {
+                // The hint names the functions the mod's own agent has; an external AI has tools of other names.
+                throw new ApiError(e.kind, e.getMessage(), "list_blueprints shows what there is, and put_blueprint adds one");
+            }
+            throw e;
+        }
+    }
+
+    /**
+     * A blueprint file made elsewhere, such as by an external AI's own generator, kept in the folder like one the person
+     * put there. It is read in full before it joins the folder, so a file that cannot be built from never does; ids that
+     * are no block in this game are named in the answer, not refused, since the rest may still be worth building. An
+     * existing blueprint of that name, or a built-in one, is replaced only with overwrite.
+     */
+    public static JsonObject put(String name, String format, byte[] data, boolean overwrite) {
+        if (name == null || !name.matches(NAME_PATTERN)) {
+            throw new ApiError("bad_argument", "a blueprint name is 1 to 64 letters, digits, _ or -, in any language;"
+                    + " no spaces, dots or slashes, as it becomes a file name");
+        }
+        String kind = format == null ? "" : format.toLowerCase(Locale.ROOT);
+        if (!UPLOAD_FORMATS.contains(kind)) {
+            throw new ApiError("bad_argument", "format must be one of " + String.join(", ", UPLOAD_FORMATS));
+        }
+        if (data.length == 0) {
+            throw new ApiError("bad_argument", "the file is empty");
+        }
+        if (data.length > MAX_UPLOAD_BYTES) {
+            throw new ApiError("too_big", "the file is " + data.length + " bytes; at most " + MAX_UPLOAD_BYTES + " are taken",
+                    "split the building into parts, each a blueprint of its own, and build them at the same origin");
+        }
+        Path dir = null;
+        try {
+            Path incoming = folder().resolve(INCOMING);
+            Files.createDirectories(incoming);
+            dir = Files.createTempDirectory(incoming, "put");
+            Path temp = dir.resolve(name + "." + kind);
+            Files.write(temp, data);
+            Set<String> unknown = Set.of();
+            if (!kind.equals("txt")) {
+                checkUnpacked(data, kind);
+                CompoundTag tag;
+                try {
+                    tag = Mc.readCompressedNbt(temp);
+                } catch (IOException | RuntimeException e) {
+                    throw new ApiError("bad_blueprint", "not a readable ." + kind + " file: " + e.getMessage());
+                }
+                checkCells(tag, kind);
+                unknown = unknownBlocks(tag, kind);
+            }
+            Blueprint blueprint = readFile(temp);
+            int solid = solidCells(blueprint);
+            if (solid == 0) {
+                throw new ApiError("bad_blueprint", "the blueprint has no blocks in it"
+                        + (unknown.isEmpty() ? "" : ": none of its block ids is a block in this game"));
+            }
+            String saved;
+            boolean replaced;
+            synchronized (Blueprints.class) {
+                List<Path> same = files().stream().filter(file -> nameOf(file).equalsIgnoreCase(name)).toList();
+                boolean builtIn = java.util.Arrays.stream(BUILT_IN).anyMatch(name::equalsIgnoreCase);
+                if (!overwrite && (!same.isEmpty() || builtIn)) {
+                    throw new ApiError("name_taken", same.isEmpty()
+                            ? "'" + name + "' is a built-in blueprint, and a file of that name would take its place"
+                            : "a blueprint named '" + nameOf(same.get(0)) + "' is already kept as " + same.get(0).getFileName(),
+                            "choose another name, or send overwrite true to replace it");
+                }
+                Path target = folder().resolve(name + "." + kind);
+                Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                for (Path other : same) {
+                    // The same name in another format or letter case would be found first, or as well: only one may stay.
+                    if (Files.exists(other) && !Files.isSameFile(other, target)) {
+                        Files.delete(other);
+                    }
+                }
+                LOADED.keySet().removeIf(key -> key.equalsIgnoreCase(name));
+                LOADED_AT.keySet().removeIf(key -> key.equalsIgnoreCase(name));
+                saved = "cogito/blueprints/" + target.getFileName();
+                replaced = !same.isEmpty() || builtIn;
+            }
+            JsonObject out = J.obj("saved", saved, "name", name, "size", J.nums(blueprint.width, blueprint.height, blueprint.length),
+                    "blocks", solid, "replaced", replaced);
+            if (!unknown.isEmpty()) {
+                JsonArray ids = new JsonArray();
+                unknown.forEach(ids::add);
+                out.add("unknown_blocks", ids);
+                out.addProperty("unknown_means", "these ids are no block in this game: a mod that is not installed, or a name from"
+                        + " another Minecraft version. Their cells stay empty when it is built; send the file again with blocks"
+                        + " this game has, or leave it so");
+            }
+            // Materials are left to blueprint_info: planning how to obtain them takes seconds, and this call cannot be stopped.
+            out.addProperty("next", "blueprint_info gives the materials, what is missing, whether it can be obtained and how long building takes");
+            return out;
+        } catch (IOException e) {
+            throw new ApiError("blueprint_error", "could not keep the blueprint: " + e);
+        } finally {
+            if (dir != null) {
+                deleteTree(dir);
+                try {
+                    // Not left in the person's folder once empty; another upload in progress keeps it.
+                    Files.deleteIfExists(dir.getParent());
+                } catch (IOException e) {
+                    // Not empty, or held open: the next upload tries again.
+                }
+            }
+        }
+    }
+
+    private static int solidCells(Blueprint blueprint) {
+        int solid = 0;
+        for (int y = 0; y < blueprint.height; y++) {
+            for (int z = 0; z < blueprint.length; z++) {
+                for (int x = 0; x < blueprint.width; x++) {
+                    BlockState state = blueprint.at(x, y, z);
+                    if (state != null && !state.isAir()) {
+                        solid++;
+                    }
+                }
+            }
+        }
+        return solid;
+    }
+
+    /** These formats are gzip-compressed NBT. A small file that unpacks without end is refused before it is parsed. */
+    private static void checkUnpacked(byte[] data, String kind) {
+        try (InputStream in = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(data))) {
+            byte[] buffer = new byte[1 << 16];
+            long total = 0;
+            for (int n = in.read(buffer); n >= 0; n = in.read(buffer)) {
+                total += n;
+                if (total > MAX_UNPACKED_BYTES) {
+                    throw new ApiError("too_big", "the file unpacks to more than " + (MAX_UNPACKED_BYTES >> 20) + " MiB");
+                }
+            }
+        } catch (IOException e) {
+            throw new ApiError("bad_blueprint", "not a ." + kind + " file: those are gzip-compressed NBT, and this is not (" + e.getMessage() + ")");
+        }
+    }
+
+    /** The size the file claims, refused before a reader makes room for it, as Baritone's would. */
+    private static void checkCells(CompoundTag tag, String kind) {
+        List<long[]> sizes = new ArrayList<>();
+        switch (kind) {
+            case "nbt" -> {
+                ListTag size = Mc.list(tag, "size");
+                sizes.add(new long[] {Mc.intAt(size, 0), Mc.intAt(size, 1), Mc.intAt(size, 2)});
+            }
+            case "litematic" -> {
+                CompoundTag enclosing = child(child(tag, "Metadata"), "EnclosingSize");
+                sizes.add(new long[] {Mc.intOf(enclosing, "x"), Mc.intOf(enclosing, "y"), Mc.intOf(enclosing, "z")});
+                CompoundTag regions = child(tag, "Regions");
+                for (String key : Mc.keys(regions)) {
+                    CompoundTag size = child(child(regions, key), "Size");
+                    sizes.add(new long[] {Mc.intOf(size, "x"), Mc.intOf(size, "y"), Mc.intOf(size, "z")});
+                }
+            }
+            default -> {
+                // Sponge and MCEdit schematics: sizes are unsigned shorts, at the root or, from Sponge 3, under Schematic.
+                CompoundTag root = spongeRoot(tag);
+                sizes.add(new long[] {Mc.intOf(root, "Width") & 0xFFFF, Mc.intOf(root, "Height") & 0xFFFF, Mc.intOf(root, "Length") & 0xFFFF});
+            }
+        }
+        for (long[] size : sizes) {
+            long cells = Math.abs(size[0]) * Math.abs(size[1]) * Math.abs(size[2]);
+            if (cells > Blueprint.MAX_CELLS) {
+                throw new ApiError("too_big", "a blueprint of " + Math.abs(size[0]) + "x" + Math.abs(size[1]) + "x" + Math.abs(size[2])
+                        + " is more than can be handled (" + Blueprint.MAX_CELLS + " cells)",
+                        "split the building into parts, each a blueprint of its own");
+            }
+        }
+    }
+
+    /** The block ids the file's palettes name that this game has no block for. */
+    private static Set<String> unknownBlocks(CompoundTag tag, String kind) {
+        Set<String> ids = new HashSet<>();
+        switch (kind) {
+            case "nbt" -> {
+                ListTag palette = Mc.list(tag, "palette");
+                if (palette.isEmpty()) {
+                    palette = Mc.list(Mc.list(tag, "palettes"), 0);
+                }
+                for (int i = 0; i < palette.size(); i++) {
+                    ids.add(Mc.stringOf(Mc.compound(palette, i), "Name"));
+                }
+            }
+            case "litematic" -> {
+                CompoundTag regions = child(tag, "Regions");
+                for (String key : Mc.keys(regions)) {
+                    ListTag palette = Mc.list(child(regions, key), "BlockStatePalette");
+                    for (int i = 0; i < palette.size(); i++) {
+                        ids.add(Mc.stringOf(Mc.compound(palette, i), "Name"));
+                    }
+                }
+            }
+            case "schem" -> {
+                CompoundTag root = spongeRoot(tag);
+                CompoundTag palette = root.get("Palette") instanceof CompoundTag v2 ? v2 : child(child(root, "Blocks"), "Palette");
+                for (String key : Mc.keys(palette)) {
+                    int state = key.indexOf('[');
+                    ids.add(state < 0 ? key : key.substring(0, state));
+                }
+            }
+            default -> {
+                // MCEdit .schematic files number their blocks: there are no names to check.
+            }
+        }
+        Set<String> known = new HashSet<>();
+        BuiltInRegistries.BLOCK.keySet().forEach(key -> known.add(key.toString()));
+        Set<String> unknown = new java.util.TreeSet<>();
+        for (String id : ids) {
+            String full = id.indexOf(':') < 0 ? "minecraft:" + id : id;
+            if (!id.isBlank() && !known.contains(full)) {
+                unknown.add(id);
+            }
+        }
+        return unknown;
+    }
+
+    private static CompoundTag spongeRoot(CompoundTag tag) {
+        return tag.get("Schematic") instanceof CompoundTag inner ? inner : tag;
+    }
+
+    private static CompoundTag child(CompoundTag tag, String key) {
+        return tag.get(key) instanceof CompoundTag inner ? inner : new CompoundTag();
+    }
+
+    private static void deleteTree(Path dir) {
+        try (Stream<Path> stream = Files.walk(dir)) {
+            stream.sorted(java.util.Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException e) {
+                    dev.cogito.CogitoMod.LOG.warn("Could not remove {}: {}", path, e.toString());
+                }
+            });
+        } catch (IOException e) {
+            dev.cogito.CogitoMod.LOG.warn("Could not remove {}: {}", dir, e.toString());
+        }
     }
 
     private static JsonElement info(JsonObject args) {

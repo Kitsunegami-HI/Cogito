@@ -37,6 +37,7 @@ public final class LinkSettingsScreen extends ScrollableScreen {
     private Widgets.Scroller scroller;
     private CycleButton<Boolean> enabled;
     private CycleButton<Boolean> goals;
+    private CycleButton<Boolean> blueprints;
     private CycleButton<Boolean> shareChat;
     private EditBox name;
     private EditBox url;
@@ -92,6 +93,7 @@ public final class LinkSettingsScreen extends ScrollableScreen {
         cert.setValue(saved.certSha256());
         cert.setFilter(s -> s.matches("[0-9a-fA-F:]*"));
         goals = toggle(body, saved.goals(), "cogito.link.goals");
+        blueprints = toggle(body, saved.blueprints(), "cogito.link.blueprints");
         shareChat = toggle(body, saved.shareChat(), "cogito.link.share_chat");
         body.addChild(new MultiLineTextWidget(Component.translatable("cogito.link.instance", LinkSettings.instanceId())
                 .withStyle(ChatFormatting.GRAY), font).setMaxWidth(WIDTH));
@@ -211,7 +213,7 @@ public final class LinkSettingsScreen extends ScrollableScreen {
         }
         String newToken = !token.getValue().isEmpty() ? token.getValue().strip() : clearToken ? "" : saved.token();
         LinkSettings.Settings next = new LinkSettings.Settings(enabled.getValue(), url.getValue().strip(), newToken,
-                name.getValue().strip(), cert.getValue().strip(), shareChat.getValue(), goals.getValue());
+                name.getValue().strip(), cert.getValue().strip(), shareChat.getValue(), goals.getValue(), blueprints.getValue());
         try {
             LinkSettings.save(next);
         } catch (IOException e) {

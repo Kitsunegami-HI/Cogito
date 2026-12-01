@@ -344,6 +344,14 @@ public final class Mc {
         return tag.getInt(key);
     }
 
+    public static String stringOf(net.minecraft.nbt.CompoundTag tag, String key) {
+        return tag.getString(key);
+    }
+
+    public static java.util.Set<String> keys(net.minecraft.nbt.CompoundTag tag) {
+        return tag.getAllKeys();
+    }
+
     /** A key binding under the controls screen's Miscellaneous heading. */
     public static KeyMapping keyMapping(String name, int key) {
         return new KeyMapping(name, InputConstants.Type.KEYSYM, key, "key.categories.misc");

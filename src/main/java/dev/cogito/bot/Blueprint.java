@@ -48,7 +48,7 @@ import java.util.regex.Pattern;
  * says otherwise.
  */
 final class Blueprint {
-    private static final int MAX_CELLS = 8_000_000;
+    static final int MAX_CELLS = 8_000_000;
     private static final Pattern LAYER_HEADER = Pattern.compile("(?i)^layer(\\s+\\S+)?\\s*:?\\s*$");
     private static final String SYMBOLS = "#%&*+=@$0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 

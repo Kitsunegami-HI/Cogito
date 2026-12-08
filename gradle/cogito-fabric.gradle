@@ -1,0 +1,275 @@
+// Shared Fabric build script across Minecraft versions. Each Fabric target lives under versions/<mc>-fabric/
+// and applies Loom before applying this script. Code shared by all versions/loaders lives in src/main;
+// target-specific compat, mixins and entrypoints live in versions/<mc>-fabric/src/main.
+
+def repoDir = buildscript.sourceFile.parentFile.parentFile
+def shared = new Properties()
+new File(repoDir, 'gradle.properties').withInputStream { shared.load(it) }
+['mod_id', 'mod_name', 'mod_license', 'mod_version', 'mod_group_id', 'baritone_bundled',
+ 'anthropic_java_version', 'openai_java_version', 'google_genai_version'].each { key ->
+    if (!project.hasProperty(key)) {
+        project.ext.set(key, shared.getProperty(key))
+    }
+}
+def versionDir = project.projectDir.canonicalFile != repoDir.canonicalFile
+        ? project.projectDir
+        : new File(repoDir, "versions/${minecraft_version}-fabric")
+
+version = mod_version + (project.findProperty('jar_version_suffix') ?: '')
+group = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(java_version as int)
+
+def isRemapLoom = project.tasks.names.contains('remapJar')
+
+repositories {
+    mavenCentral()
+    maven {
+        name = 'Fabric'
+        url = 'https://maven.fabricmc.net/'
+    }
+    maven {
+        name = 'TerraformersMC'
+        url = 'https://maven.terraformersmc.com/'
+    }
+    maven {
+        name = 'Nucleoid'
+        url = 'https://maven.nucleoid.xyz/'
+    }
+    flatDir {
+        dirs new File(repoDir, 'libs')
+    }
+}
+
+sourceSets.main {
+    java.srcDirs = [new File(repoDir, 'src/main/java'), new File(versionDir, 'src/main/java')]
+    resources.srcDirs = [new File(repoDir, 'src/main/resources'), new File(versionDir, 'src/main/resources')]
+}
+
+// The dev run reads the API key from AIplayer/.env; the key never enters the build output.
+def envFile = new File(repoDir, '../.env').absolutePath
+// Dev runs keep their model provider settings beside it, outside the game folder, and away from the real ones in %APPDATA%.
+def devSettingsDir = new File(repoDir, '../dev-settings').absolutePath
+
+loom {
+    runs {
+        client {
+            client()
+            ideConfigGenerated(true)
+            runDir('run')
+            property('cogito.envFile', envFile)
+            property('cogito.settingsDir', devSettingsDir)
+            property('cogito.allowMenus', 'true')
+            property('cogito.allowExternalTakeover', 'true')
+            property('cogito.forgetLockOnStart', 'true')
+            property('cogito.devOfflineLan', 'true')
+            if (project.hasProperty('quickPlay')) {
+                programArgs('--quickPlaySingleplayer', project.property('quickPlay').toString())
+            }
+        }
+        client2 {
+            client()
+            ideConfigGenerated(true)
+            runDir('run2')
+            property('cogito.envFile', envFile)
+            property('cogito.settingsDir', devSettingsDir)
+            property('cogito.allowMenus', 'true')
+            property('cogito.allowExternalTakeover', 'true')
+            property('cogito.forgetLockOnStart', 'true')
+            programArgs('--username', 'Bot2', '--quickPlayMultiplayer', '127.0.0.1:25565')
+        }
+    }
+}
+
+try {
+    def prodTaskClass = Class.forName('net.fabricmc.loom.task.prod.ClientProductionRunTask')
+    tasks.register('runProdClient', prodTaskClass) {
+        group = 'fabric'
+        description = 'Runs the built jar in a clean production-like Fabric client.'
+        def jarTask = isRemapLoom ? tasks.named('remapJar') : tasks.named('jar')
+        dependsOn jarTask
+        mods.from(jarTask.flatMap { it.archiveFile })
+        runDir = layout.buildDirectory.dir('release-test/game')
+        jvmArgs.add("-Dcogito.settingsDir=${layout.buildDirectory.dir('release-test/settings').get().asFile.absolutePath}")
+        programArgs.addAll('--quickPlaySingleplayer', project.findProperty('quickPlay')?.toString() ?: 'AI Test A')
+    }
+} catch (ClassNotFoundException ignored) {
+}
+
+def gameLibs = project.game_libs.split(',').collect { it.trim() }.findAll { it }.collect { it.split(':') }
+
+configurations {
+    sdkBundle {
+        canBeConsumed = false
+        canBeResolved = true
+        transitive = true
+        exclude group: 'org.jetbrains', module: 'annotations'
+        exclude group: 'com.google.code.findbugs', module: 'jsr305'
+        exclude group: 'com.google.auto.value', module: 'auto-value-annotations'
+        gameLibs.each { lib ->
+            def rule = lib.length == 1 ? [group: lib[0]] : [group: lib[0], module: lib[1]]
+            exclude rule
+        }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    if (isRemapLoom) {
+        mappings loom.officialMojangMappings()
+    }
+
+    def modImpl = isRemapLoom ? 'modImplementation' : 'implementation'
+    def modCompOnly = isRemapLoom ? 'modCompileOnly' : 'compileOnly'
+    def modLocRun = isRemapLoom ? 'modLocalRuntime' : 'localRuntime'
+
+    dependencies.add(modImpl, "net.fabricmc:fabric-loader:${project.fabric_loader_version}")
+    dependencies.add(modImpl, "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}")
+
+    if (project.findProperty('modmenu_version')) {
+        def modmenuCoord = "com.terraformersmc:modmenu:${project.modmenu_version}"
+        dependencies.add(modCompOnly, modmenuCoord)
+        dependencies.add(modLocRun, modmenuCoord)
+    }
+
+    def sdks = [
+            "com.anthropic:anthropic-java": anthropic_java_version,
+            "com.openai:openai-java"      : openai_java_version,
+            "com.google.genai:google-genai": google_genai_version,
+    ]
+    sdks.each { module, sdkVersion ->
+        implementation "${module}:${sdkVersion}"
+        sdkBundle "${module}:${sdkVersion}"
+    }
+
+    constraints {
+        gameLibs.findAll { it.length == 3 }.each { lib ->
+            implementation("${lib[0]}:${lib[1]}") { version { strictly lib[2] } }
+            compileOnly("${lib[0]}:${lib[1]}") { version { strictly lib[2] } }
+        }
+    }
+
+    def baritoneMatch = (baritone_jar =~ /^(.+)-(\d[\w.+-]*)\.jar$/)
+    def baritoneDep = baritoneMatch.matches()
+            ? [group: 'cabaletta', name: baritoneMatch[0][1], version: baritoneMatch[0][2]]
+            : [group: 'cabaletta', name: baritone_jar.replaceFirst(/\.jar$/, ''), version: '1.0']
+    dependencies.add(modCompOnly, baritoneDep)
+    dependencies.add(modLocRun, baritoneDep)
+    if (project.findProperty('baritone_bundled') == 'true') {
+        dependencies.add('include', baritoneDep)
+        tasks.named('jar', Jar) {
+            into('META-INF/baritone') {
+                from(new File(repoDir, 'libs/baritone-LICENSE.txt')) { rename { 'LICENSE.txt' } }
+                from(new File(repoDir, 'libs/gpl-3.0.txt')) { rename { 'GPL-3.0.txt' } }
+                from(new File(repoDir, 'libs/README.md')) { rename { 'NOTICE.md' } }
+            }
+        }
+    }
+}
+
+// Loom strips nested "jars" from remapped flatDir mod dependencies in dev runs; unpack Baritone's nested
+// dependencies (e.g. nether-pathfinder) onto localRuntime so runClient/runClient2 can load them.
+def baritoneJarFile = new File(repoDir, "libs/${baritone_jar}")
+if (baritoneJarFile.exists()) {
+    def baritoneNestedDir = layout.buildDirectory.dir('tmp/baritone-nested')
+    def extractBaritoneNested = tasks.register('extractBaritoneNested', Copy) {
+        from(zipTree(baritoneJarFile)) {
+            include 'META-INF/jars/*.jar'
+            eachFile { it.path = it.name }
+            includeEmptyDirs = false
+        }
+        into baritoneNestedDir
+    }
+    dependencies {
+        localRuntime fileTree(baritoneNestedDir) {
+            builtBy extractBaritoneNested
+        }
+    }
+}
+
+def templateDir = new File(versionDir, 'src/main/templates')
+var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            loader_version_range   : project.findProperty('loader_version_range') ?: '>=0.16.0',
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+    ]
+    inputs.properties replaceProperties
+    filteringCharset = 'UTF-8'
+    expand replaceProperties
+    from templateDir
+    into 'build/generated/sources/modMetadata'
+}
+sourceSets.main.resources.srcDir generateModMetadata
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = (java_version as int)
+}
+
+def providerClasses = [
+        'dev/cogito/llm/AnthropicProvider.class',
+        'dev/cogito/llm/AnthropicProvider$*.class',
+        'dev/cogito/llm/OpenAiProvider.class',
+        'dev/cogito/llm/OpenAiProvider$*.class',
+        'dev/cogito/llm/GeminiProvider.class',
+        'dev/cogito/llm/GeminiProvider$*.class',
+]
+def providerBridgeJar = tasks.register('providerBridgeJar', Jar) {
+    dependsOn tasks.named('classes')
+    archiveBaseName = 'cogito-providers'
+    archiveVersion = ''
+    destinationDirectory = layout.buildDirectory.dir('tmp/cogito-sdk')
+    from(sourceSets.main.output) {
+        include providerClasses
+    }
+}
+def sdkIndexDir = layout.buildDirectory.dir('tmp/cogito-sdk-index')
+def generateSdkIndex = tasks.register('generateSdkIndex') {
+    inputs.files(providerBridgeJar, configurations.sdkBundle)
+    outputs.dir(sdkIndexDir)
+    doLast {
+        def outDir = sdkIndexDir.get().asFile
+        outDir.mkdirs()
+        def files = [providerBridgeJar.get().archiveFile.get().asFile] +
+                configurations.sdkBundle.files.sort { it.name }
+        def digest = java.security.MessageDigest.getInstance('SHA-256')
+        files.each { f ->
+            digest.update(f.name.getBytes('UTF-8'))
+            f.withInputStream { ins ->
+                byte[] buf = new byte[8192]
+                int n
+                while ((n = ins.read(buf)) != -1) {
+                    digest.update(buf, 0, n)
+                }
+            }
+        }
+        String hash = digest.digest().encodeHex().toString().substring(0, 16)
+        def lines = ["#hash=${hash}"] + files.collect { it.name }
+        new File(outDir, 'index.txt').setText(lines.join('\n') + '\n', 'UTF-8')
+    }
+}
+tasks.named('jar', Jar) {
+    exclude providerClasses
+    dependsOn providerBridgeJar, generateSdkIndex
+    into('META-INF/cogito-sdk') {
+        from(providerBridgeJar)
+        from(configurations.sdkBundle)
+        from(sdkIndexDir)
+    }
+}
+
+tasks.register('apiJar', Jar) {
+    archiveBaseName = "${mod_id}-api"
+    from(sourceSets.main.output) { include 'dev/cogito/api/**' }
+    from(sourceSets.main.allJava) { include 'dev/cogito/api/**' }
+}
+tasks.named('build') { dependsOn 'apiJar' }

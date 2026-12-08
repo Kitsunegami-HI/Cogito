@@ -74,7 +74,7 @@ public final class Control {
         if (!ai && Mc.isKeyBindsScreen(mc.screen)) {
             return false;
         }
-        InputConstants.Key bound = CogitoMod.TAKEOVER_KEY.getKey();
+        InputConstants.Key bound = Mc.boundKey(CogitoMod.TAKEOVER_KEY);
         boolean takeover = bound.getType() == InputConstants.Type.KEYSYM && bound.getValue() == key;
         // While the AI drives, the default key (F8) works as well. Every other real key is dropped then, so it means nothing
         // else, and a binding changed on a modded screen, or bound to a mouse button, cannot leave the person without a way back.

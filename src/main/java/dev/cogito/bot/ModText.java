@@ -2,7 +2,7 @@ package dev.cogito.bot;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import net.minecraft.locale.Language;
+import dev.cogito.compat.Mc;
 import net.minecraft.world.entity.player.Inventory;
 
 import java.util.ArrayList;
@@ -33,7 +33,7 @@ public final class ModText {
         String term = rawTerm.contains(":") ? rawTerm.substring(rawTerm.indexOf(':') + 1) : rawTerm;
         String needle = term.toLowerCase(Locale.ROOT);
         List<Hit> hits = new ArrayList<>();
-        for (Map.Entry<String, String> entry : Language.getInstance().getLanguageData().entrySet()) {
+        for (Map.Entry<String, String> entry : Mc.languageData().entrySet()) {
             if (entry.getKey().toLowerCase(Locale.ROOT).contains(needle)) {
                 hits.add(new Hit(entry.getKey(), entry.getValue()));
             }

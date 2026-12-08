@@ -132,7 +132,7 @@ public final class LlmSettingsScreen extends ScrollableScreen {
         keyRow.addChild(Button.builder(Component.translatable("cogito.llm.clear_key"), b -> clearKey()).width(90).build());
         body.addChild(keyRow);
         keyVariable = field(body, "cogito.llm.key_variable", 128, "cogito.llm.key_variable.tip");
-        keyVariable.setFilter(s -> s.matches("[A-Za-z0-9_\\-]*"));
+        Widgets.filter(keyVariable, s -> s.matches("[A-Za-z0-9_\\-]*"));
         keyVariable.setResponder(s -> refreshKeyState());
         images = body.addChild(CycleButton.onOffBuilder(true).create(0, 0, WIDTH, 20, Component.translatable("cogito.llm.images")));
         images.setTooltip(Tooltip.create(Component.translatable("cogito.llm.images.tip")));
@@ -248,7 +248,7 @@ public final class LlmSettingsScreen extends ScrollableScreen {
     private EditBox price(String hint, int width) {
         EditBox box = Widgets.editBox(font, width, 20, Component.translatable(hint));
         box.setMaxLength(12);
-        box.setFilter(s -> s.matches("[0-9]*\\.?[0-9]*"));
+        Widgets.filter(box, s -> s.matches("[0-9]*\\.?[0-9]*"));
         box.setHint(Component.translatable(hint).withStyle(ChatFormatting.DARK_GRAY));
         box.setTooltip(Tooltip.create(Component.translatable("cogito.llm.price.tip")));
         return box;

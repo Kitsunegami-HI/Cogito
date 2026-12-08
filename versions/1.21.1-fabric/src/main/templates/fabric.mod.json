@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "Hands a real Minecraft client to an AI: Mineflayer-style calls, in-game computer use, and item usage declarations. Press F8 to take control back.",
+  "license": "${mod_license}",
+  "icon": "cogito_logo.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.cogito.CogitoMod"
+    ],
+    "modmenu": [
+      "dev.cogito.CogitoModMenu"
+    ]
+  },
+  "mixins": [
+    "${mod_id}.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": "${loader_version_range}",
+    "minecraft": "${minecraft_version_range}",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

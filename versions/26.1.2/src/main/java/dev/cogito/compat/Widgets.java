@@ -16,6 +16,7 @@ import net.minecraft.util.FormattedCharSequence;
 
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /** Minecraft 26.1: the screen widgets whose builders differ between the supported versions. */
 public final class Widgets {
@@ -28,6 +29,10 @@ public final class Widgets {
     /** What is typed shows as stars. */
     public static void mask(EditBox box) {
         box.addFormatter((text, offset) -> FormattedCharSequence.forward("*".repeat(text.length()), Style.EMPTY));
+    }
+
+    public static void filter(EditBox box, Predicate<String> filter) {
+        box.setFilter(filter);
     }
 
     public static void addTitleHeader(HeaderAndFooterLayout layout, Component title, Font font) {

@@ -91,7 +91,7 @@ public final class LinkSettingsScreen extends ScrollableScreen {
         body.addChild(tokenRow);
         cert = field(body, "cogito.link.cert", 100, "cogito.link.cert.tip");
         cert.setValue(saved.certSha256());
-        cert.setFilter(s -> s.matches("[0-9a-fA-F:]*"));
+        Widgets.filter(cert, s -> s.matches("[0-9a-fA-F:]*"));
         goals = toggle(body, saved.goals(), "cogito.link.goals");
         blueprints = toggle(body, saved.blueprints(), "cogito.link.blueprints");
         shareChat = toggle(body, saved.shareChat(), "cogito.link.share_chat");

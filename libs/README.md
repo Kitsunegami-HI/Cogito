@@ -5,7 +5,9 @@
 | Jar | Minecraft |
 | --- | --- |
 | `baritone-api-neoforge-1.18.0.jar` | 26.1.2 (NeoForge) |
+| `baritone-api-fabric-1.18.0.jar` | 26.1.2 (Fabric) |
 | `baritone-api-neoforge-1.11.3.jar` | 1.21.1 (NeoForge) |
+| `baritone-api-fabric-1.11.3.jar` | 1.21.1 (Fabric) |
 | `baritone-api-forge-1.10.5.jar` | 1.20.1 (Forge) |
 
 Cogito compiles against it and uses it at runtime when it is installed. With `baritone_bundled=true` (the default, for

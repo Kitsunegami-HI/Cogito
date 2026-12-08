@@ -373,4 +373,12 @@ public final class Mc {
             keyBinds.selectedKey = null;
         }
     }
+
+    public static InputConstants.Key boundKey(KeyMapping mapping) {
+        return mapping.getKey();
+    }
+
+    public static Map<String, String> languageData() {
+        return net.minecraft.locale.Language.getInstance().getLanguageData();
+    }
 }

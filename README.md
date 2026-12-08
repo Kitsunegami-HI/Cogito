@@ -8,7 +8,7 @@
 
 <p>把一个真实的 Minecraft 客户端交给 AI 操作——看得见画面、会规划建造、能本能求生，你随时按 <strong>F8</strong> 拿回控制权。</p>
 
-<p><em>An AI that plays Minecraft through a real client: plans, skills, reflexes and vision, with the person able to take back control at any time. NeoForge 26.1.2, NeoForge 1.21.1 and Forge 1.20.1, client only.</em></p>
+<p><em>An AI that plays Minecraft through a real client: plans, skills, reflexes and vision, with the person able to take back control at any time. NeoForge 26.1.2, Fabric 26.1.2, NeoForge 1.21.1, Fabric 1.21.1 and Forge 1.20.1, client only.</em></p>
 
 [![Releases](https://img.shields.io/badge/Download-GitHub%20Releases-10B981?style=flat-square)](https://github.com/Kitsunegami-HI/Cogito/releases)
 ![Minecraft](https://img.shields.io/badge/Minecraft-26.1.2%20%7C%201.21.1%20%7C%201.20.1-6366F1?style=flat-square)
@@ -23,7 +23,7 @@
 
 ## 这是什么
 
-Cogito 是一个**纯客户端模组**（只需装在客户端，服务器不用装），把真实的 Minecraft 客户端交给 AI 操作。适用于 **NeoForge 26.1.2**、**NeoForge 1.21.1** 和 **Forge 1.20.1**。
+Cogito 是一个**纯客户端模组**（只需装在客户端，服务器不用装），把真实的 Minecraft 客户端交给 AI 操作。适用于 **NeoForge 26.1.2**、**Fabric 26.1.2**、**NeoForge 1.21.1**、**Fabric 1.21.1** 和 **Forge 1.20.1**。
 
 名字取自「我思故我在」（*Cogito, ergo sum*），在这里化为「我思，故我游」（*Ergo Ludo*），和编程法术模组 [Logos](https://github.com/MagicFoxDemon/MinecraftLogosMod) 成对：Logos 是写成法术的言语，Cogito 是会思考、会动手的玩家。0.2.0 及以前叫 AI Player，见[从旧版本（AI Player）升级](#从旧版本ai-player升级)。
 
@@ -48,7 +48,9 @@ Cogito 是一个**纯客户端模组**（只需装在客户端，服务器不用
 | Minecraft 版本 | 加载器 | 下载文件名 |
 | --- | --- | --- |
 | `26.1.2` | NeoForge | `cogito-0.3.0.jar` |
+| `26.1.2` | Fabric | `cogito-0.3.5+mc26.1.2-fabric.jar` |
 | `1.21.1` | NeoForge | `cogito-0.3.0+mc1.21.1.jar` |
+| `1.21.1` | Fabric | `cogito-0.3.5+mc1.21.1-fabric.jar` |
 | `1.20.1` | Forge | `cogito-0.3.0+mc1.20.1-forge.jar` |
 
 ### 2. 放入 `mods` 文件夹
@@ -204,7 +206,7 @@ claude mcp add --transport http minecraft http://127.0.0.1:25599/mcp --header "A
 
 ### 从源码构建与多版本开发
 
-构建对应版本的 jar 会输出到：26.1.2 为 `build/libs/cogito-0.3.0.jar`，1.21.1 为 `versions/1.21.1/build/libs/cogito-0.3.0+mc1.21.1.jar`，1.20.1（Forge）为 `versions/1.20.1/build/libs/cogito-0.3.0+mc1.20.1-forge.jar`。jar 约 116MB，几乎全是三家的 SDK：OpenAI 的约 75MB，Anthropic 的约 39MB，Gemini 的连同 Google 的依赖约 12MB。
+构建对应版本的 jar 会输出到：26.1.2（NeoForge）为 `build/libs/cogito-0.3.0.jar`，26.1.2（Fabric）为 `versions/26.1.2-fabric/build/libs/cogito-0.3.5+mc26.1.2-fabric.jar`，1.21.1（NeoForge）为 `versions/1.21.1/build/libs/cogito-0.3.0+mc1.21.1.jar`，1.21.1（Fabric）为 `versions/1.21.1-fabric/build/libs/cogito-0.3.5+mc1.21.1-fabric.jar`，1.20.1（Forge）为 `versions/1.20.1/build/libs/cogito-0.3.0+mc1.20.1-forge.jar`。jar 约 116–127 MB，几乎全是三家的 SDK：OpenAI 的约 75MB，Anthropic 的约 39MB，Gemini 的连同 Google 的依赖约 12MB。
 
 ```bash
 ./gradlew build
@@ -230,15 +232,19 @@ claude mcp add --transport http minecraft http://127.0.0.1:25599/mcp --header "A
 
 #### 多个 Minecraft 版本
 
-仓库根目录构建 26.1.2（NeoForge），`versions/1.21.1/` 构建 1.21.1（NeoForge），`versions/1.20.1/` 构建 1.20.1（Forge）。三边共用 `gradle/cogito.gradle`，上面的命令都能用，只是子版本要加 `-p versions/<版本>`：
+仓库根目录构建 26.1.2（NeoForge），`versions/26.1.2-fabric/` 和 `versions/1.21.1-fabric/` 构建对应版本的 Fabric（共用 `gradle/cogito-fabric.gradle`），`versions/1.21.1/` 构建 1.21.1（NeoForge），`versions/1.20.1/` 构建 1.20.1（Forge）。NeoForge/Forge 三端共用 `gradle/cogito.gradle`，上面的命令都能用，只是子版本要加 `-p versions/<版本>`：
 
 ```bash
+./gradlew -p versions/26.1.2-fabric build
 ./gradlew -p versions/1.21.1 build
+./gradlew -p versions/1.21.1-fabric build
 ./gradlew -p versions/1.20.1 build
 ```
 
 ```bash
+./gradlew -p versions/26.1.2-fabric runClient "-PquickPlay=AI Test A"
 ./gradlew -p versions/1.21.1 runClient "-PquickPlay=AI Test 1_21_1"
+./gradlew -p versions/1.21.1-fabric runClient "-PquickPlay=AI Test 1_21_1"
 ./gradlew -p versions/1.20.1 runClient
 ```
 
@@ -534,7 +540,7 @@ usage <声明 id> <只读动作> [参数 JSON]
 
 ### 接口覆盖
 
-除特别说明外，全部在真实客户端里跑过，NeoForge 26.1.2.112。1.21.1（NeoForge 21.1.267）只跑过下面[测试过的端到端场景](#测试过的端到端场景)里写明的部分；1.20.1（Forge 47.4.0）目前完成了编译打包检查与客户端/MCP 冒烟启动（尚未做世界内实机游玩测试）。
+除特别说明外，全部在真实客户端里跑过，NeoForge 26.1.2.112。1.21.1（NeoForge 21.1.267）只跑过下面[测试过的端到端场景](#测试过的端到端场景)里写明的部分；26.1.2（Fabric 0.19.5）、1.21.1（Fabric 0.19.5）和 1.20.1（Forge 47.4.0）目前完成了编译打包检查与客户端/MCP 冒烟启动（尚未做世界内实机游玩测试）。
 
 | 分类 | 函数 |
 | --- | --- |
@@ -589,6 +595,8 @@ usage <声明 id> <只读动作> [参数 JSON]
 
 | 场景 | 结果 | 约花费 |
 | --- | --- | --- |
+| 26.1.2（Fabric 0.19.5 + Fabric API 0.155.3 + ModMenu 18.0.2）打包检查与开发运行冒烟启动（未进存档游玩） | 44 个 SDK 依赖库与 `cogito-providers.jar` 打入 `META-INF/cogito-sdk/` 并通过独立子优先类加载器隔离加载（Java 25 下模拟父加载器预置 `kotlin.Unit` 测通 Anthropic / OpenAI / Gemini）；内嵌原样 `baritone-api-fabric-1.18.0.jar`（SHA-256 与 `libs/` 一致）；`runClient` 成功加载 55 个模组、`Baritone 1.18.0` 与 `ModMenu 18.0.2`，无 Mixin 错误，MCP `initialize` 与 `tools/list` 返回 19 个工具（尚未测试世界内行为） | $0 |
+| 1.21.1（Fabric 0.19.5 + Fabric API 0.116.19 + ModMenu 11.0.5）打包检查与开发运行冒烟启动（未进存档游玩） | 40 个 SDK 依赖库与 `cogito-providers.jar` 打入 `META-INF/cogito-sdk/` 并通过独立子优先类加载器隔离加载（模拟父加载器预置 `kotlin.Unit` 测通 Anthropic / OpenAI / Gemini）；`MinecraftMixin` 与 `ClientLanguageAccessor` 均由 Loom TinyRemapper 重映射为 Intermediary，内嵌原样 `baritone-api-fabric-1.11.3.jar`（SHA-256 与 `libs/` 一致）；`runClient` 成功加载 59 个模组、`Baritone 1.11.3` 与 `ModMenu 11.0.5`，无 Mixin 错误，MCP `initialize` 与 `tools/list` 返回 19 个工具（尚未测试世界内行为） | $0 |
 | 1.20.1（Forge 47.4.0）开发运行与 `-PtestBuiltJar` 冒烟启动（未进存档游玩） | 零 Forge `jarJar` 模块（41 个 SDK 库与 `cogito-providers.jar` 改打在 `META-INF/cogito-sdk/` 并由子优先类加载器隔离加载），Java 17 下模拟父加载器预置 `kotlin.Unit` 测通 Anthropic / OpenAI / Gemini；客户端中 SRG `cogito.refmap.json`、Baritone 1.10.5 均正常加载，MCP `initialize` 与 `tools/list` 返回 11 个工具（尚未测试世界内行为） | $0 |
 | 1.21.1 开发运行，新建的森林世界（简单），全程通过 MCP | 第一次让 Baritone 挖东西时游戏卡死不动：它要先读原版数据包算方块掉落，读完的最后一步排在游戏线程上，可它正是在游戏线程上等这一步。现在挖之前先在工作线程里把这份数据读好（两个版本都这样做）。之后：屏幕工具点过引导页、标题页和建世界页，打字、Esc 都送到了，截图颜色正常，提示条和 AI 光标画出来了。不用模型的 `obtain`：空手到木镐 43 秒，接着石镐 40 秒、两块木炭 76 秒（建熔炉、做木斧、放燃料、取出）；`recipesFor` 读出合成和熔炼配方，`potions`、`findBlocks`、`status`（群系、时间）正常。Haiku 目标“做个箱子放在旁边，把石镐放进去”：一次规划、三步完成 | $0.0037 |
 | 1.21.1 发行版（`-PreleaseTest`）：全新游戏目录，`mods` 里只有本体和 Baritone 1.11.3，密钥只来自启动进程的环境变量 | 42 个库都从 jar 里加载。目标“打招呼，再说站在什么群系”：规划层看着画面说了“snowy spruce hills”，聊天里发了 Hello 和 grove | $0.0029 |

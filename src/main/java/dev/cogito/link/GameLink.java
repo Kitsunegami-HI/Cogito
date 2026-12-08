@@ -518,7 +518,7 @@ public final class GameLink {
                 Component label = Component.translatable("cogito.link.notice").withStyle(ChatFormatting.AQUA);
                 // Kept to one chat line: a wrapped rest would start a line of its own without the label, where padding
                 // could make it pass for someone's chat.
-                int max = Mth.floor(ChatComponent.getWidth(mc.options.chatWidth().get()) / mc.gui.getChat().getScale());
+                int max = Mth.floor(ChatComponent.getWidth(mc.options.chatWidth().get()) / mc.options.chatScale().get());
                 String shown = " " + line;
                 if (mc.font.width(label) + mc.font.width(shown) > max) {
                     int room = Math.max(0, max - mc.font.width(label) - mc.font.width("…"));

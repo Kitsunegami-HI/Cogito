@@ -3,6 +3,7 @@ package dev.cogito.control;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import dev.cogito.compat.Input;
+import dev.cogito.compat.Mc;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -109,7 +110,7 @@ public final class VirtualInput {
 
     /** Presses or releases whatever device a KeyMapping is bound to, so rebinds keep working. */
     public static void setMapping(KeyMapping mapping, boolean down) {
-        InputConstants.Key key = mapping.getKey();
+        InputConstants.Key key = Mc.boundKey(mapping);
         if (key.getType() == InputConstants.Type.MOUSE) {
             mouseButton(key.getValue(), down);
         } else if (down != keysDown.contains(key.getValue())) {

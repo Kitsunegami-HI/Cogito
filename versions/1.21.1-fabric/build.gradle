@@ -1,0 +1,7 @@
+// Cogito for Minecraft 1.21.1 (Fabric). Build from the repository root with: gradlew -p versions/1.21.1-fabric build
+plugins {
+    id 'java-library'
+    id 'fabric-loom' version '1.15.5'
+}
+
+apply from: '../../gradle/cogito-fabric.gradle'
